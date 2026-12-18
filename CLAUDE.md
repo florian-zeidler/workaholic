@@ -14,9 +14,11 @@ Läuft als eigenständige App auf Windows und macOS.
   Anpassung dieses Dokuments und Migration bestehender Dateien.
 
 ## Befehle
-- Alle Tests: ./mvnw verify
-- Nur Unit-Tests: ./mvnw test
+- Alle Tests inkl. UI-Tests (ohne Bildschirm): ./mvnw verify
+- Nur Unit-Tests (*Test): ./mvnw test
 - App starten: ./mvnw javafx:run
+- UI-Tests laufen mit der fensterlosen JavaFX-Plattform (JavaFX 26,
+  -Dglass.platform=Headless, in der pom.xml als ui.test.args gesetzt).
 
 ## Tests sind Pflicht
 - Jede Änderung am Verhalten kommt mit Unit-Tests (*Test, Surefire).
