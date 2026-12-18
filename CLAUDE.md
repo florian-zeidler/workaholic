@@ -1,29 +1,47 @@
 # CLAUDE.md – workaholic
 
 ## Projekt
-Noch kein Code. Zweck, Technik, Aufbau und Befehle ergänzt das Ticket
-zur Projekteinrichtung.
+Persönliches Informationsmanagement (PIM) als Desktop-Anwendung für
+Notizen, Aufgaben und Projekte. Daten liegen nur lokal als Markdown-Dateien.
+Läuft als eigenständige App auf Windows und macOS.
+
+## Technik
+- Java (LTS-Version laut pom.xml), Build mit Maven über den Wrapper ./mvnw
+- Oberfläche: JavaFX
+- Markdown: commonmark-java, Kopfdaten als YAML-Front-Matter
+- Tests: JUnit 5, AssertJ, TestFX
+- Datenformat: siehe docs/datenformat.md. Änderungen am Format nur mit
+  Anpassung dieses Dokuments und Migration bestehender Dateien.
+
+## Befehle
+- Alle Tests: ./mvnw verify
+- Nur Unit-Tests: ./mvnw test
+- App starten: ./mvnw javafx:run
 
 ## Tests sind Pflicht
-- Jede Änderung am Verhalten kommt mit Unit-Tests. Wo es geht: zuerst
-  einen Test schreiben, der fehlschlägt, dann den Code.
-- Wo Teile zusammenspielen (Datenbank, API, Dateien, externe Dienste):
-  Integrationstests.
-- Bei Änderungen an der Oberfläche: UI-Tests für die betroffenen Abläufe.
+- Jede Änderung am Verhalten kommt mit Unit-Tests (*Test, Surefire).
+  Wo es geht: erst ein Test, der fehlschlägt, dann der Code.
+- Dateizugriffe und Zusammenspiel mehrerer Klassen: Integrationstests
+  (*IT, Failsafe) mit echten Dateien in @TempDir.
+- Änderungen an der Oberfläche: UI-Tests mit TestFX (*UiIT), lauffähig
+  ohne Bildschirm.
 - Eine Fehlerbehebung beginnt mit einem Test, der den Fehler zeigt.
 - Kein Push mit roten Tests. Tests nie überspringen, abschwächen oder
   löschen, damit sie grün werden. Ist ein Test falsch, im PR begründen.
 - Lässt sich eine Testart nicht sinnvoll schreiben, im PR sagen, welche
   und warum.
 
+## Plattformen
+- Pfade nur über java.nio.file.Path, nie mit "/" zusammensetzen.
+- Dateien immer UTF-8 mit Zeilenende LF lesen und schreiben.
+- Dateinamen ohne Zeichen, die Windows verbietet (\ / : * ? " < > |).
+- Code muss unter Windows, macOS und Linux laufen.
+
 ## Arbeitsweise
 - Nur ändern, was das Ticket verlangt.
 - Kleine, nachvollziehbare Commits.
-- Vor dem Push alle Tests und den Linter ausführen.
+- Vor dem Push ./mvnw verify ausführen.
 - PR-Text: Bezug zum Issue, was geändert wurde und warum, welche Tests
   neu sind.
 - Bei Unklarheit im Issue nachfragen statt raten.
 - Neue Abhängigkeiten nur mit Begründung im PR.
-
-## Befehle
-Werden bei der Projekteinrichtung ergänzt.
