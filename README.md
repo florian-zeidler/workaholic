@@ -2,24 +2,31 @@
 
 ## Entwicklung
 
-> Hinweis: Das Repository enthält noch keinen Code oder Build-Stack. Die folgenden Befehle sind Platzhalter und müssen angepasst werden, sobald der Stack feststeht.
+Das Projekt verwendet Java mit Maven.
+
+### Voraussetzungen
+
+- JDK (Version entsprechend der Konfiguration in der `pom.xml`)
+- Apache Maven 3.x
 
 ### Installation
 
 ```bash
-git clone https://github.com/florian-zeidler/workaholic.git
-cd workaholic
-# npm install
+mvn clean install
 ```
+
+Lädt die Abhängigkeiten herunter, kompiliert das Projekt und führt die Tests aus. Mit `-DskipTests` können die Tests übersprungen werden.
 
 ### Start
 
 ```bash
-# npm start
+mvn compile exec:java
 ```
+
+Der Befehl setzt voraus, dass in der `pom.xml` das `exec-maven-plugin` samt `mainClass` konfiguriert ist. Bei einem Spring-Boot-Projekt stattdessen `mvn spring-boot:run` verwenden.
 
 ### Tests
 
 ```bash
-# npm test
+mvn test
 ```
