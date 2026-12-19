@@ -42,3 +42,21 @@ Aus dem Titel abgeleitet:
 5. Kollision mit einer anderen Datei: Zähler ab 2 (`titel.md`, `titel-2.md`, `titel-3.md`).
 
 Ändert sich der Titel, wird die Datei beim Speichern umbenannt.
+
+## Links zwischen Notizen (Wikilinks)
+
+Im Markdown-Text kann auf andere Notizen verwiesen werden. Es gibt kein zusätzliches Feld im
+Front-Matter; Links stehen nur im Text und bleiben im Texteditor lesbar.
+
+- `[[Titel]]` verweist auf die Notiz mit diesem Titel.
+- `[[Titel|Anzeigetext]]` zeigt in der Vorschau den Anzeigetext statt des Titels.
+- Auflösung über den Titel: Groß-/Kleinschreibung egal, Leerzeichen am Rand werden ignoriert.
+- Gibt es mehrere Notizen mit dem Titel, gilt die zuletzt geänderte (`geaendert`).
+- Gibt es keine, ist der Link „offen“; ein Klick in der Vorschau legt die Notiz an.
+- Der Titel im Link enthält kein `[`, `]`, `|` und keinen Zeilenumbruch. Notizen mit solchen
+  Zeichen im Titel lassen sich nicht verlinken.
+- In Code-Blöcken (``` oder ~~~) und Inline-Code (`` `…` ``) sind `[[…]]` keine Links.
+  Ein `[[` ohne passendes `]]` in derselben Zeile ist ebenfalls kein Link.
+- Ändert sich der Titel einer Notiz, werden die Links in anderen Notizen angepasst (nach
+  Rückfrage); Anzeigetexte bleiben erhalten. Nur Dateien, deren Text sich ändert, werden neu
+  geschrieben.
