@@ -59,6 +59,11 @@ public final class NotizRepository {
         return ergebnis;
     }
 
+    /** Ob zu dieser Notiz bereits eine Datei geladen oder geschrieben wurde. */
+    public boolean gespeichert(UUID id) {
+        return dateinamen.containsKey(id);
+    }
+
     /** Schreibt die Notiz. Der Dateiname folgt dem Titel; ändert sich der Titel, wird umbenannt. */
     public void speichern(Notiz n) {
         try {
