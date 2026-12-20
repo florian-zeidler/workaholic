@@ -20,7 +20,7 @@ public final class ZeilenAnzeige {
     public static final String BOX_ERLEDIGT = "☑ ";
 
     /** Stil für Anzeigezeichen {@code [start, ende)}. */
-    public record Lauf(int start, int ende, Set<Stil> stile) {}
+    public record Lauf(int start, int ende, Set<Stil> stile, boolean markierung) {}
 
     private final String quelle;
     private final String text;
@@ -67,7 +67,7 @@ public final class ZeilenAnzeige {
             for (int i = 0; i < anzeige.length(); i++) {
                 map.add(b.art() == Art.TEXT ? b.start() + i : b.start());
             }
-            laeufe.add(new Lauf(von, sb.length(), b.stile()));
+            laeufe.add(new Lauf(von, sb.length(), b.stile(), false));
         }
         map.add(quelle.length());
         int[] m = map.stream().mapToInt(Integer::intValue).toArray();
@@ -83,7 +83,7 @@ public final class ZeilenAnzeige {
         List<Lauf> laeufe = new ArrayList<>();
         for (Bereich b : bereiche) {
             EnumSet<Stil> s = b.stile().isEmpty() ? EnumSet.noneOf(Stil.class) : EnumSet.copyOf(b.stile());
-            laeufe.add(new Lauf(b.start(), b.ende(), s));
+            laeufe.add(new Lauf(b.start(), b.ende(), s, b.art() == Art.MARKIERUNG));
         }
         return new ZeilenAnzeige(quelle, quelle, m, laeufe, -1);
     }
