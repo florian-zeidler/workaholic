@@ -69,4 +69,11 @@ class NotizSerializerTest {
         assertThatThrownBy(() -> NotizSerializer.lesen("---\n: [\n---\n"))
                 .isInstanceOf(RuntimeException.class);
     }
+
+    @Test
+    void dateiMitDeutschenSchluesselnWirdByteGleichZurueckgeschrieben() {
+        String datei = "---\nid: 56cd8fa9-bfb3-465d-825a-35dd467aff81\ntyp: notiz\ntitel: Grüße\n"
+                + "erstellt: '2026-01-02T03:04:05Z'\ngeaendert: '2026-02-03T04:05:06Z'\n---\nInhalt\näöü";
+        assertThat(NotizSerializer.schreiben(NotizSerializer.lesen(datei))).isEqualTo(datei);
+    }
 }
