@@ -1,32 +1,72 @@
 # workaholic
 
+Persönliches Informationsmanagement als Desktop-Anwendung für Windows und macOS. Alle Daten
+liegen nur lokal, als Markdown-Dateien, die sich mit jedem Texteditor lesen lassen.
+
+Bisher verwaltet workaholic Notizen. Aufgaben und Projekte sind geplant.
+
+## Funktionen
+
+- **Notizen:** anlegen, bearbeiten und speichern. Die zuletzt geänderte Notiz steht oben.
+- **Editor mit Live-Vorschau:** Markdown erscheint formatiert, nur die Zeile mit der
+  Schreibmarke zeigt den Rohtext. Checkboxen lassen sich anklicken.
+- **Wikilinks:** `[[Titel]]` oder `[[Titel|Anzeigetext]]` verweist auf eine andere Notiz. Beim
+  Tippen von `[[` erscheinen passende Titel. Ein Klick auf einen Link ohne Ziel legt die Notiz an.
+- **Umbenennen:** Ändert sich ein Titel, passt workaholic die Links in anderen Notizen nach
+  Rückfrage an.
+- **Rückverweise:** Unter jeder Notiz steht, welche Notizen auf sie verlinken.
+
+Gespeichert wird nur über „Speichern“ oder beim Öffnen einer anderen Notiz über einen Link oder
+Rückverweis. Beim Wechsel über die Notizliste gehen ungespeicherte Änderungen verloren.
+
+## Installation
+
+Die Pakete liegen unter
+[Releases](https://github.com/florian-zeidler/workaholic/releases).
+
+| System | Datei | Voraussetzung |
+|---|---|---|
+| Windows | `workaholic-<version>-windows.jar` | Java 25 |
+| macOS (Apple Silicon) | `workaholic-<version>-macos-arm64.zip` | keine, Java ist enthalten |
+
+- **Windows:** `java -jar workaholic-<version>-windows.jar`
+- **macOS:** ZIP entpacken und `Workaholic.app` starten. Beim ersten Start blockiert macOS die
+  App, weil sie nicht bei Apple beglaubigt ist. Freigeben lässt sie sich unter
+  Systemeinstellungen, Datenschutz & Sicherheit, „Dennoch öffnen“.
+
+## Daten
+
+Die Notizen liegen im Benutzerordner unter `workaholic-daten/notizen`, eine Datei pro Notiz. Der
+Aufbau steht in [docs/datenformat.md](docs/datenformat.md).
+
 ## Entwicklung
 
-Das Projekt verwendet Java mit Maven.
+Voraussetzung ist ein JDK 25. Maven muss nicht installiert sein, der Wrapper `./mvnw` lädt es
+herunter. Unter Windows heißt der Befehl `mvnw.cmd`.
 
-### Voraussetzungen
+| Befehl | Zweck |
+|---|---|
+| `./mvnw javafx:run` | App starten |
+| `./mvnw test` | nur Unit-Tests |
+| `./mvnw verify` | alle Tests, auch die UI-Tests (ohne Bildschirm) |
+| `./mvnw package` | JAR für das eigene System unter `target/workaholic-<version>-executable.jar` |
 
-- JDK (Version entsprechend der Konfiguration in der `pom.xml`)
-- Apache Maven 3.x
+Die Oberfläche ist mit JavaFX gebaut. Bezeichner und Kommentare im Code sind englisch,
+Oberflächentexte und Dokumentation deutsch.
 
-### Installation
+### Mit Claude arbeiten
 
-```bash
-mvn clean install
-```
+Ein Kommentar mit `@claude` in einem Ticket startet die Umsetzung. Claude arbeitet pro Ticket auf
+einem Branch und öffnet den Pull Request selbst. Kommentare mit `@claude` im Pull Request führen
+die Arbeit auf demselben Branch fort. Das Mergen bleibt beim Menschen.
 
-Lädt die Abhängigkeiten herunter, kompiliert das Projekt und führt die Tests aus. Mit `-DskipTests` können die Tests übersprungen werden.
+### Weitere Dokumentation
 
-### Start
+- [CLAUDE.md](CLAUDE.md): Regeln für Code, Tests und Pull Requests
+- [docs/datenformat.md](docs/datenformat.md): Aufbau der Dateien
+- [docs/glossar.md](docs/glossar.md): Fachbegriffe Deutsch–Englisch
+- [docs/releasing.md](docs/releasing.md): Versionen und Releases
 
-```bash
-mvn compile exec:java
-```
+## Lizenz
 
-Der Befehl setzt voraus, dass in der `pom.xml` das `exec-maven-plugin` samt `mainClass` konfiguriert ist. Bei einem Spring-Boot-Projekt stattdessen `mvn spring-boot:run` verwenden.
-
-### Tests
-
-```bash
-mvn test
-```
+[GNU General Public License, Version 3](LICENSE)
