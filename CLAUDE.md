@@ -13,6 +13,15 @@ Läuft als eigenständige App auf Windows und macOS.
 - Datenformat: siehe docs/datenformat.md. Änderungen am Format nur mit
   Anpassung dieses Dokuments und Migration bestehender Dateien.
 
+## Oberflächentexte
+- Sichtbare Texte (Beschriftungen, Hinweise, Rückfragen, Warnungen) stehen
+  nie im Java-Code, sondern in messages.properties (UTF-8) unter
+  src/main/resources/de/florianzeidler/workaholic/ui/.
+- Zugriff nur mit den i18n-Bordmitteln von Java: java.util.ResourceBundle,
+  Platzhalter mit java.text.MessageFormat. Keine zusätzliche Bibliothek.
+- Schlüssel englisch und nach Bereich gegliedert (z. B. note.new). Deutsch
+  ist die Grundfassung ohne Sprachkürzel.
+
 ## Befehle
 - Alle Tests inkl. UI-Tests (ohne Bildschirm): ./mvnw verify
 - Nur Unit-Tests (*Test): ./mvnw test
