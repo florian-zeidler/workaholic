@@ -7,7 +7,7 @@ Bisher verwaltet workaholic Notizen. Aufgaben und Projekte sind geplant.
 
 ## Funktionen
 
-- **Notizen:** anlegen, bearbeiten und speichern. Die zuletzt geänderte Notiz steht oben.
+- **Notizen:** anlegen und bearbeiten, gespeichert wird automatisch. Die zuletzt geänderte Notiz steht oben.
 - **Editor mit Live-Vorschau:** Markdown erscheint formatiert, nur die Zeile mit der
   Schreibmarke zeigt den Rohtext. Checkboxen lassen sich anklicken.
 - **Wikilinks:** `[[Titel]]` oder `[[Titel|Anzeigetext]]` verweist auf eine andere Notiz. Beim
@@ -16,8 +16,15 @@ Bisher verwaltet workaholic Notizen. Aufgaben und Projekte sind geplant.
   Rückfrage an.
 - **Rückverweise:** Unter jeder Notiz steht, welche Notizen auf sie verlinken.
 
-Gespeichert wird nur über „Speichern“ oder beim Öffnen einer anderen Notiz über einen Link oder
-Rückverweis. Beim Wechsel über die Notizliste gehen ungespeicherte Änderungen verloren.
+## Speichern
+
+Notizen werden automatisch gespeichert, eine Schaltfläche „Speichern“ gibt es nicht. Änderungen am
+Text (auch Checkboxen, Rückgängig und Wiederholen) werden etwa eine Sekunde nach der letzten Eingabe
+geschrieben. Ein geänderter Titel wird übernommen, wenn das Titelfeld verlassen oder Enter gedrückt
+wird. Vor dem Wechsel zu einer anderen Notiz, vor „Neue Notiz“ und vor dem Schließen des Fensters
+werden ausstehende Änderungen sofort gespeichert. Unveränderte Notizen werden nicht geschrieben, eine
+leere neue Notiz erzeugt keine Datei. Schlägt das Speichern fehl, erscheint ein Hinweis, der Text
+bleibt im Editor, und die App wechselt oder schließt erst nach Rückfrage.
 
 ## Installation
 

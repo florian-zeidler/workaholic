@@ -74,6 +74,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
     private final Deque<Snapshot> undoStack = new ArrayDeque<>();
     private final Deque<Snapshot> redoStack = new ArrayDeque<>();
     private long lastSnapshot;
+    private Runnable changeListener = () -> { };
 
     public MarkdownEditor() {
         getStylesheets().add(MarkdownEditor.class.getResource("markdown-editor.css").toExternalForm());
@@ -115,6 +116,11 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         hideSuggestions();
         dismissedStart = -1;
         load(text);
+    }
+
+    /** Called after every change made by the user: typing, checkbox click, undo and redo. Not for {@link #setMarkdown}. */
+    public void setChangeListener(Runnable listener) {
+        this.changeListener = listener;
     }
 
     /** Called with the title when a formatted wikilink is clicked. */
@@ -186,6 +192,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
             return;
         }
         recordSnapshot(ch, start, pos);
+        changeListener.run();
         int newTo = rawTo + delta;
         List<String> fresh = new ArrayList<>();
         for (int i = rawFrom; i <= newTo; i++) {
@@ -240,6 +247,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         int z = Math.min(s.line(), source.size() - 1);
         moveTo(z, Math.min(s.column(), source.get(z).length()));
         reconcile();
+        changeListener.run();
     }
 
     // ---------------------------------------------------------------- Reconciling display <-> model
@@ -476,6 +484,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         source.set(line, sb.toString());
         dirty.add(line);
         reconcile();
+        changeListener.run();
     }
 
     // ---------------------------------------------------------------- Keys
