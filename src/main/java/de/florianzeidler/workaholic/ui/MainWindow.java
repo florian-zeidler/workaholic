@@ -45,9 +45,9 @@ public final class MainWindow extends BorderPane {
     private final ListView<Backlink> backlinks = new ListView<>();
     private final Label hint = new Label();
     private final UserPrompts prompts;
+    private final PauseTransition autoSave = new PauseTransition(AUTOSAVE_DELAY);
     private Note current;
     private boolean filling;
-    private final PauseTransition autoSave = new PauseTransition(AUTOSAVE_DELAY);
 
     public MainWindow(NoteRepository repository) {
         this(repository, UserPrompts.dialogs());
