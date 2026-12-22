@@ -74,8 +74,8 @@ class MessagesTest {
             };
             Object text = Class.forName(Messages.class.getName(), true, fresh)
                     .getMethod("get", String.class, Object[].class)
-                    .invoke(null, "note.save", new Object[0]);
-            assertThat(text).isEqualTo("Speichern");
+                    .invoke(null, "note.new", new Object[0]);
+            assertThat(text).isEqualTo("Neue Notiz");
         } finally {
             Locale.setDefault(old);
         }

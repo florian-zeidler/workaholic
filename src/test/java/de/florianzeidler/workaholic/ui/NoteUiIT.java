@@ -34,7 +34,7 @@ class NoteUiIT {
         robot.clickOn("#newNote");
         robot.clickOn("#title").write("Meine erste Notiz");
         robot.clickOn("#text").write("Hallo Welt");
-        robot.clickOn("#save");
+        robot.sleep(1500);
 
         ListView<?> noteList = robot.lookup("#noteList").queryListView();
         assertThat(noteList.getItems()).hasSize(1);
@@ -48,7 +48,7 @@ class NoteUiIT {
     @Test
     void labelsAndPromptText(FxRobot robot) {
         assertThat(robot.lookup("#newNote").queryButton().getText()).isEqualTo("Neue Notiz");
-        assertThat(robot.lookup("#save").queryButton().getText()).isEqualTo("Speichern");
+        assertThat(robot.lookup("#save").tryQuery()).isEmpty();
         assertThat(robot.lookup("#title").queryTextInputControl().getPromptText()).isEqualTo("Titel");
     }
 }
