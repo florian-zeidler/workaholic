@@ -13,6 +13,7 @@ import java.util.List;
 import javafx.scene.Scene;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -82,7 +83,7 @@ class WikilinkUiIT {
         Note target = noteList.getItems().stream().filter(n -> n.title().equals("Ziel")).findFirst().orElseThrow();
         robot.interact(() -> noteList.getSelectionModel().select(target));
         robot.interact(() -> robot.lookup("#title").queryAs(TextField.class).setText("Umbenannt"));
-        robot.clickOn("#save");
+        robot.clickOn("#title").push(KeyCode.ENTER);
 
         assertThat(questions).containsExactly("1 Links in 1 Notizen anpassen?");
         String start = Files.readString(data.resolve("notizen").resolve("start.md"));
@@ -97,7 +98,7 @@ class WikilinkUiIT {
     @Test
     void duplicateTitleWarns(FxRobot robot) {
         robot.interact(() -> robot.lookup("#title").queryAs(TextField.class).setText("Ziel"));
-        robot.clickOn("#save");
+        robot.clickOn("#title").push(KeyCode.ENTER);
         assertThat(warnings).hasSize(1);
     }
 
@@ -120,7 +121,7 @@ class WikilinkUiIT {
     void removingLinkAndSavingMakesEntryDisappear(FxRobot robot) {
         selectNote(robot, "Start");
         robot.interact(() -> robot.lookup("#text").queryAs(MarkdownEditor.class).setMarkdown("ohne Links"));
-        robot.clickOn("#save");
+        // Leaving the note saves the pending change.
         selectNote(robot, "Ziel");
         assertThat(robot.lookup("#backlinksTitle").queryLabeled().getText()).isEqualTo("Rückverweise (0)");
         assertThat(robot.lookup("#backlinks").queryListView().getItems()).isEmpty();

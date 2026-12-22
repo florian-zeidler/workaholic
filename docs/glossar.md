@@ -13,6 +13,7 @@ nach dem deutschen Begriff sortiert.
 | Anzeigetext | label | Text hinter `\|` in einem Wikilink, sonst der Titel |
 | Auflösung | resolution | Zuordnung eines Linktitels zu einer Notiz |
 | Aufzählungspunkt | bullet | Anstelle von `-` angezeigtes Listenzeichen |
+| Autospeichern | autosave | Automatisches Speichern kurz nach der letzten Eingabe |
 | Bereich | segment | Abschnitt einer Zeile mit gleichem Stil (Text oder Markierung) |
 | Checkbox | checkbox | Kästchen `[ ]` / `[x]` in einer Listenzeile |
 | Datei | file | Markdown-Datei einer Notiz |
