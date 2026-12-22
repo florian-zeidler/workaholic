@@ -44,4 +44,11 @@ class NoteUiIT {
         String content = Files.readString(file, StandardCharsets.UTF_8);
         assertThat(content).contains("titel: Meine erste Notiz").endsWith("\n---\nHallo Welt");
     }
+
+    @Test
+    void labelsAndPromptText(FxRobot robot) {
+        assertThat(robot.lookup("#newNote").queryButton().getText()).isEqualTo("Neue Notiz");
+        assertThat(robot.lookup("#save").queryButton().getText()).isEqualTo("Speichern");
+        assertThat(robot.lookup("#title").queryTextInputControl().getPromptText()).isEqualTo("Titel");
+    }
 }

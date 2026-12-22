@@ -17,7 +17,8 @@ Läuft als eigenständige App auf Windows und macOS.
 - Sichtbare Texte (Beschriftungen, Hinweise, Rückfragen, Warnungen) stehen
   nie im Java-Code, sondern in messages.properties (UTF-8) unter
   src/main/resources/de/florianzeidler/workaholic/ui/.
-- Zugriff nur mit den i18n-Bordmitteln von Java: java.util.ResourceBundle,
+- Zugriff über die Klasse Messages im Paket ui (Messages.get("schluessel", args)),
+  gebaut nur mit den i18n-Bordmitteln von Java: java.util.ResourceBundle,
   Platzhalter mit java.text.MessageFormat. Keine zusätzliche Bibliothek.
 - Schlüssel englisch und nach Bereich gegliedert (z. B. note.new). Deutsch
   ist die Grundfassung ohne Sprachkürzel.
