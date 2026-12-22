@@ -33,7 +33,7 @@ public final class MainWindow extends BorderPane {
     private final TextField title = new TextField();
     private final MarkdownEditor text = new MarkdownEditor();
     private final LinkIndex linkIndex = new LinkIndex();
-    private final Label backlinksTitle = new Label("Rückverweise (0)");
+    private final Label backlinksTitle = new Label(Messages.get("backlinks.title", 0));
     private final ListView<Backlink> backlinks = new ListView<>();
     private final Label hint = new Label();
     private final UserPrompts prompts;
@@ -54,7 +54,7 @@ public final class MainWindow extends BorderPane {
             @Override
             protected void updateItem(Note n, boolean empty) {
                 super.updateItem(n, empty);
-                setText(empty || n == null ? null : n.title().isBlank() ? "(ohne Titel)" : n.title());
+                setText(empty || n == null ? null : n.title().isBlank() ? Messages.get("note.untitled") : n.title());
             }
         });
         noteList.getSelectionModel().selectedItemProperty().addListener((o, old, newButton) -> {
@@ -64,16 +64,16 @@ public final class MainWindow extends BorderPane {
         });
 
         title.setId("title");
-        title.setPromptText("Titel");
+        title.setPromptText(Messages.get("note.title.prompt"));
         text.setId("text");
         text.setLinkHandler(this::openLink);
         text.setResolver(t -> LinkResolution.resolve(notes, t));
         VBox.setVgrow(text, Priority.ALWAYS);
 
-        Button newButton = new Button("Neue Notiz");
+        Button newButton = new Button(Messages.get("note.new"));
         newButton.setId("newNote");
         newButton.setOnAction(e -> newNote());
-        Button save = new Button("Speichern");
+        Button save = new Button(Messages.get("note.save"));
         save.setId("save");
         save.setOnAction(e -> {
             save();
@@ -128,7 +128,7 @@ public final class MainWindow extends BorderPane {
             noteList.getSelectionModel().select(n);
             filling = false;
             showNote(n);
-            hint.setText("Neue Notiz „" + n.title() + "“ angelegt.");
+            hint.setText(Messages.get("note.created", n.title()));
             return;
         }
         filling = true;
@@ -150,7 +150,7 @@ public final class MainWindow extends BorderPane {
     private void refreshBacklinks() {
         List<Backlink> r = current == null ? List.of() : linkIndex.backlinks(current);
         backlinks.getItems().setAll(r);
-        backlinksTitle.setText("Rückverweise (" + r.size() + ")");
+        backlinksTitle.setText(Messages.get("backlinks.title", r.size()));
     }
 
     /** Opens a note from the backlinks; unsaved changes are saved first. */
@@ -182,7 +182,7 @@ public final class MainWindow extends BorderPane {
                 return;
             }
             String t = r.source().title();
-            Label heading = new Label(t.isBlank() ? "(ohne Titel)" : t);
+            Label heading = new Label(t.isBlank() ? Messages.get("note.untitled") : t);
             heading.setFont(Font.font(null, FontWeight.BOLD, -1));
             VBox box = new VBox(2, heading);
             r.lines().forEach(z -> box.getChildren().add(new Label(z)));
@@ -209,13 +209,12 @@ public final class MainWindow extends BorderPane {
         Instant now = Instant.now();
         String newTitle = title.getText();
         if (LinkResolution.titleTaken(notes, current, newTitle)) {
-            prompts.warn("Es gibt bereits eine Notiz mit dem Titel „" + newTitle.strip()
-                    + "“. Links auf diesen Titel führen zur zuletzt geänderten.");
+            prompts.warn(Messages.get("note.titleTaken", newTitle.strip()));
         }
         if (repository.saved(current.id())) {
             RenamePlan plan = RenamePlan.plan(notes, current, newTitle, now);
             if (plan.links() > 0 && prompts.confirm(
-                    plan.links() + " Links in " + plan.changed().size() + " Notizen anpassen?")) {
+                    Messages.get("rename.confirm", plan.links(), plan.changed().size()))) {
                 filling = true;
                 for (Note g : plan.changed()) {
                     repository.save(g);
@@ -244,6 +243,6 @@ public final class MainWindow extends BorderPane {
     }
 
     static String ambiguousHint(String title, int hitCount) {
-        return hitCount + " Notizen heißen „" + title + "“ – geöffnet wird die zuletzt geänderte.";
+        return Messages.get("link.ambiguous", hitCount, title);
     }
 }
