@@ -4,10 +4,10 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Ergebnis der Auflösung eines Linktitels.
+ * Result of resolving a link title.
  *
- * @param ziel die gefundene Notiz oder {@code null}, wenn es keine gibt
- * @param treffer Anzahl der Notizen mit diesem Titel (mehr als 1 = mehrdeutig)
+ * @param target the note found, or {@code null} if there is none
+ * @param hitCount number of notes with this title (more than 1 = ambiguous)
  */
 public record LinkResolution(Note target, int hitCount) {
 
@@ -19,7 +19,7 @@ public record LinkResolution(Note target, int hitCount) {
         return hitCount > 1;
     }
 
-    /** Wählt bei mehreren Treffern die zuletzt geänderte Notiz. */
+    /** With several matches, picks the most recently modified note. */
     public static LinkResolution resolve(List<Note> notes, String title) {
         String wanted = Wikilinks.normalized(title);
         if (wanted.isEmpty()) {
@@ -32,7 +32,7 @@ public record LinkResolution(Note target, int hitCount) {
                 hitCount.size());
     }
 
-    /** Ob außer {@code n} selbst eine Notiz denselben Titel trägt. */
+    /** Whether a note other than {@code n} itself has the same title. */
     public static boolean titleTaken(List<Note> notes, Note n, String title) {
         String t = Wikilinks.normalized(title);
         return !t.isEmpty() && notes.stream()

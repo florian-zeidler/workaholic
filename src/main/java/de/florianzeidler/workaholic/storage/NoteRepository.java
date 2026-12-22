@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-/** Speichert Notizen als Dateien im Ordner "notizen" unterhalb des Datenordners. */
+/** Stores notes as files in the folder "notizen" below the data folder. */
 public final class NoteRepository {
 
     private final Path folder;
@@ -32,7 +32,7 @@ public final class NoteRepository {
         return folder;
     }
 
-    /** Legt den Ordner an, falls er fehlt, und liest alle lesbaren Notizen (neueste zuerst). */
+    /** Creates the folder if it is missing and reads all readable notes (newest first). */
     public List<Note> load() {
         try {
             Files.createDirectories(folder);
@@ -59,12 +59,12 @@ public final class NoteRepository {
         return result;
     }
 
-    /** Ob zu dieser Notiz bereits eine Datei geladen oder geschrieben wurde. */
+    /** Whether a file has already been loaded or written for this note. */
     public boolean saved(UUID id) {
         return fileNames.containsKey(id);
     }
 
-    /** Schreibt die Notiz. Der Dateiname folgt dem Titel; ändert sich der Titel, wird umbenannt. */
+    /** Writes the note. The file name follows the title; if the title changes, the file is renamed. */
     public void save(Note n) {
         try {
             Files.createDirectories(folder);
@@ -87,7 +87,7 @@ public final class NoteRepository {
         }
     }
 
-    /** Der bestehende Name passt, wenn er basis.md oder basis-N.md lautet. */
+    /** The existing name fits if it is base.md or base-N.md. */
     private static boolean fits(String fileName, String base) {
         String without = fileName.substring(0, fileName.length() - FileNames.EXTENSION.length());
         return without.equals(base) || without.matches(java.util.regex.Pattern.quote(base) + "-\\d+");

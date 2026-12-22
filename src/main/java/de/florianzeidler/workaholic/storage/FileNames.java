@@ -5,7 +5,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.Predicate;
 
-/** Erzeugt windows-taugliche Dateinamen aus Titeln. */
+/** Creates Windows-safe file names from titles. */
 public final class FileNames {
 
     static final String EXTENSION = ".md";
@@ -17,7 +17,7 @@ public final class FileNames {
 
     private FileNames() {}
 
-    /** Basisname ohne Endung, z. B. "Grüße: Welt!" wird zu "gruesse-welt". */
+    /** Base name without extension, e.g. "Grüße: Welt!" becomes "gruesse-welt". */
     public static String baseName(String title) {
         String s = title.toLowerCase(Locale.ROOT)
                 .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss");
@@ -35,7 +35,7 @@ public final class FileNames {
         return s;
     }
 
-    /** Liefert den ersten freien Dateinamen: name.md, name-2.md, name-3.md ... */
+    /** Returns the first free file name: name.md, name-2.md, name-3.md ... */
     public static String unique(String title, Predicate<String> taken) {
         String base = baseName(title);
         String name = base + EXTENSION;

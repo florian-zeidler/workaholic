@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Eine Notiz. Zeitstempel sind UTC auf Sekunden genau. */
+/** A note. Timestamps are UTC, accurate to the second. */
 public record Note(UUID id, String title, Instant created, Instant modified, String content) {
 
     public static final String TYPE = "notiz";

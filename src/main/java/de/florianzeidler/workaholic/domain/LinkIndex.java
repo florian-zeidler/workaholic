@@ -12,13 +12,13 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Link-Index im Speicher: welche Notiz verlinkt per Wikilink auf welchen Titel (Quelle → Ziele,
- * Ziel → Quellen). Wird je Notiz aktualisiert, ohne die übrigen neu zu lesen. Links sind über den
- * Titel gespeichert und werden erst bei der Abfrage aufgelöst, daher wirkt sich Umbenennen sofort aus.
+ * In-memory link index: which note links to which title via wikilink (source → targets,
+ * target → sources). Updated per note without re-reading the others. Links are stored by
+ * title and only resolved at query time, so renaming takes effect immediately.
  */
 public final class LinkIndex {
 
-    /** Maximale Länge einer Kontextzeile. */
+    /** Maximum length of a context line. */
     public static final int MAX_LINE_LENGTH = 120;
 
     private record Hit(String target, int lineStart, String line) {}
@@ -33,7 +33,7 @@ public final class LinkIndex {
         return index;
     }
 
-    /** Nimmt eine neue Notiz auf oder ersetzt die bisherige mit derselben ID. */
+    /** Adds a new note or replaces the existing one with the same ID. */
     public void update(Note n) {
         remove(n.id());
         notes.put(n.id(), n);
@@ -65,9 +65,8 @@ public final class LinkIndex {
     }
 
     /**
-     * Notizen, die auf {@code ziel} verlinken, nach Titel sortiert. Ein Link zählt, wenn sein Titel
-     * zu {@code ziel} aufgelöst wird (bei gleichen Titeln: die zuletzt geänderte Notiz). Selbstverweise
-     * entfallen.
+     * Notes that link to {@code target}, sorted by title. A link counts if its title resolves to
+     * {@code target} (for equal titles: the most recently modified note). Self-links are omitted.
      */
     public List<Backlink> backlinks(Note target) {
         String title = Wikilinks.normalized(target.title());
@@ -119,7 +118,7 @@ public final class LinkIndex {
             if (line.endsWith("\r")) {
                 line = line.substring(0, line.length() - 1);
             }
-            // Je Ziel und Zeile nur ein Eintrag, auch bei mehreren Links in einer Zeile.
+            // One entry per target and line, even with several links in one line.
             String target = Wikilinks.normalized(l.target());
             if (seen.add(target + "\u0000" + from)) {
                 result.add(new Hit(target, from, shorten(line, l.start() - from)));
@@ -128,7 +127,7 @@ public final class LinkIndex {
         return result;
     }
 
-    /** Kürzt eine Zeile auf {@link #MAX_LINE_LENGTH} Zeichen und hält dabei die Stelle des Links sichtbar. */
+    /** Shortens a line to {@link #MAX_LINE_LENGTH} characters, keeping the position of the link visible. */
     static String shorten(String line, int linkStart) {
         String s = line.strip();
         int leadingBlanks = line.length() - line.stripLeading().length();

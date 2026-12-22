@@ -28,25 +28,25 @@ import org.commonmark.parser.Parser;
 import org.commonmark.node.SourceSpan;
 
 /**
- * Zerlegt Markdown-Zeilen in Bereiche (Text oder Markierung, jeweils mit Stilen).
- * Die Struktur kommt von commonmark-java; der Zustand von Code-Blöcken wird über Zeilen hinweg
- * geführt, Wikilinks werden mit {@link Wikilinks} erkannt. Der Text selbst wird nie verändert.
+ * Splits Markdown lines into segments (text or markup, each with styles).
+ * The structure comes from commonmark-java; the state of code blocks is carried across lines,
+ * wikilinks are detected with {@link Wikilinks}. The text itself is never changed.
  */
 public final class MarkdownLines {
 
-    /** Ob ein Bereich sichtbarer Inhalt ist oder eine Markdown-Markierung. */
+    /** Whether a segment is visible content or Markdown markup. */
     public enum SegmentKind { TEXT, MARKUP }
 
-    /** Stile, die einem Bereich zugeordnet werden (auch mehrere, bei Verschachtelung). */
+    /** Styles assigned to a segment (several at once when nested). */
     public enum Style {
         H1, H2, H3, BOLD, ITALIC, CODE, CODE_BLOCK, QUOTE, LIST, NUMBERED,
         CHECKBOX_OPEN, CHECKBOX_DONE, WIKILINK, LINK
     }
 
-    /** Rolle einer Zeile bezüglich der Code-Blöcke (``` und ~~~). */
+    /** Role of a line with respect to code blocks (``` and ~~~). */
     public enum LineKind { NORMAL, FENCE_OPEN, CODE, FENCE_CLOSE }
 
-    /** Zeichen {@code [start, ende)} einer Zeile. */
+    /** Characters {@code [start, end)} of a line. */
     public record Segment(int start, int end, SegmentKind kind, Set<Style> styles) {
         public Segment {
             styles = Collections.unmodifiableSet(styles.isEmpty() ? EnumSet.noneOf(Style.class) : EnumSet.copyOf(styles));
@@ -64,12 +64,12 @@ public final class MarkdownLines {
 
     private MarkdownLines() {}
 
-    /** Zerlegt einen ganzen Text in Zeilen (getrennt durch LF, leere Zeilen bleiben erhalten). */
+    /** Splits a whole text into lines (separated by LF, empty lines are kept). */
     public static List<String> lines(String text) {
         return new ArrayList<>(List.of(text.split("\n", -1)));
     }
 
-    /** Rolle jeder Zeile; der Zaun-Zustand läuft über Zeilen, wie in {@link Wikilinks}. */
+    /** Role of each line; the fence state runs across lines, as in {@link Wikilinks}. */
     public static LineKind[] kinds(List<String> lines) {
         LineKind[] kinds = new LineKind[lines.size()];
         char open = 0;
@@ -90,14 +90,14 @@ public final class MarkdownLines {
         return kinds;
     }
 
-    /** Zaun-Zeichen ({@code `} oder {@code ~}) am Zeilenanfang, mit Länge und Rest der Zeile. */
+    /** Fence character ({@code `} or {@code ~}) at the start of a line, with its length and the rest of the line. */
     private record Fence(char character, int length, String rest) {
         boolean closes(char open, int openLength) {
             return character == open && length >= openLength && rest.isBlank();
         }
     }
 
-    /** Liefert den Zaun am Zeilenanfang (höchstens 3 Leerzeichen Einzug) oder {@code null}. */
+    /** Returns the fence at the start of a line (indented by at most 3 spaces) or {@code null}. */
     private static Fence fenceAt(String z) {
         int s = 0;
         while (s < z.length() && z.charAt(s) == ' ') {
@@ -114,7 +114,7 @@ public final class MarkdownLines {
         return new Fence(c, end - s, z.substring(end));
     }
 
-    /** Erste und letzte Zeile des Code-Blocks, zu dem Zeile {@code i} gehört; sonst {@code {i, i}}. */
+    /** First and last line of the code block that line {@code i} belongs to; otherwise {@code {i, i}}. */
     public static int[] blockBounds(LineKind[] kinds, int i) {
         if (kinds[i] == LineKind.NORMAL) {
             return new int[] {i, i};
@@ -130,7 +130,7 @@ public final class MarkdownLines {
         return new int[] {from, to};
     }
 
-    /** Zerlegt eine normale Zeile (außerhalb von Code-Blöcken). */
+    /** Splits an ordinary line (outside of code blocks). */
     public static List<Segment> split(String line) {
         return split(line, LineKind.NORMAL);
     }
@@ -173,7 +173,7 @@ public final class MarkdownLines {
         return runs(len, visible, styles);
     }
 
-    /** Pro Zeichen eine leere Stilmenge. */
+    /** One empty style set per character. */
     private static List<EnumSet<Style>> emptyStyles(int len) {
         List<EnumSet<Style>> styles = new ArrayList<>(len);
         for (int i = 0; i < len; i++) {
@@ -210,14 +210,14 @@ public final class MarkdownLines {
         }
     }
 
-    /** Fügt {@code stil} den {@code laenge} Zeichen ab {@code start} hinzu. */
+    /** Adds {@code style} to the {@code length} characters starting at {@code start}. */
     private static void addStyle(List<EnumSet<Style>> styles, int start, int length, Style style) {
         for (int i = start; i < start + length; i++) {
             styles.get(i).add(style);
         }
     }
 
-    /** Inline-Code: das ganze Span bekommt CODE, nur das Innere zwischen den Backticks ist Inhalt. */
+    /** Inline code: the whole span gets CODE, only the part between the backticks is content. */
     private static void markCodeSpan(String line, int start, int length, boolean[] visible,
             List<EnumSet<Style>> styles) {
         int end = start + length;
@@ -253,9 +253,9 @@ public final class MarkdownLines {
         return null;
     }
 
-    /** Listenmarke und Checkbox am Zeilenanfang (nach Zitat-Markierungen und Einzug). */
+    /** List marker and checkbox at the start of a line (after quote markers and indentation). */
     private static void listMarkers(String line, int indent, boolean[] visible, List<EnumSet<Style>> styles) {
-        // Position hinter ">"-Markierungen suchen
+        // Find the position after ">" markers
         int pos = indent;
         while (pos < line.length() && line.charAt(pos) == '>') {
             pos++;
@@ -309,7 +309,7 @@ public final class MarkdownLines {
         }
     }
 
-    /** Ob mindestens ein Zeichen in {@code [von, bis)} den Stil hat. */
+    /** Whether at least one character in {@code [from, to)} has the style. */
     private static boolean containsStyle(List<EnumSet<Style>> styles, int from, int to, Style style) {
         for (int i = from; i < to; i++) {
             if (styles.get(i).contains(style)) {

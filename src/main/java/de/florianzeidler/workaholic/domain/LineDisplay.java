@@ -9,9 +9,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Formatierte Anzeige einer Zeile: Markierungen sind ausgeblendet (Listenpunkt und Checkbox
- * werden durch Zeichen ersetzt). Merkt sich, welches Anzeigezeichen aus welchem Zeichen der
- * Quellzeile stammt. Die Quellzeile selbst wird nie verändert.
+ * Formatted display of a line: markup is hidden (bullet and checkbox are replaced by
+ * characters). Remembers which display character comes from which character of the source
+ * line. The source line itself is never changed.
  */
 public final class LineDisplay {
 
@@ -19,7 +19,7 @@ public final class LineDisplay {
     public static final String BOX_OPEN = "☐ ";
     public static final String BOX_DONE = "☑ ";
 
-    /** Stil für Anzeigezeichen {@code [start, ende)}. */
+    /** Style for display characters {@code [start, end)}. */
     public record Run(int start, int end, Set<Style> styles, boolean markup) {}
 
     private final String source;
@@ -36,7 +36,7 @@ public final class LineDisplay {
         this.checkboxIndex = checkboxIndex;
     }
 
-    /** Formatierte Anzeige; ausgeblendete Markierungen kommen nicht vor. */
+    /** Formatted display; hidden markup does not appear. */
     public static LineDisplay from(String source, List<Segment> segments) {
         boolean hasBox = segments.stream().anyMatch(b -> b.styles().contains(Style.CHECKBOX_OPEN)
                 || b.styles().contains(Style.CHECKBOX_DONE));
@@ -74,7 +74,7 @@ public final class LineDisplay {
         return new LineDisplay(source, sb.toString(), m, runs, box);
     }
 
-    /** Rohe Anzeige: Quelltext unverändert, aber mit den Stilen der Bereiche. */
+    /** Raw display: source text unchanged, but with the styles of the segments. */
     public static LineDisplay raw(String source, List<Segment> segments) {
         int[] m = new int[source.length() + 1];
         for (int i = 0; i < m.length; i++) {
@@ -96,12 +96,12 @@ public final class LineDisplay {
         return runs;
     }
 
-    /** Stellen im Quelltext, die dem Anzeigeversatz {@code d} (0 bis Länge) entsprechen. */
+    /** Position in the source text that corresponds to display offset {@code d} (0 to length). */
     public int sourceOffset(int d) {
         return toSource[Math.max(0, Math.min(d, text.length()))];
     }
 
-    /** Kleinster Anzeigeversatz, der nicht vor dem Quellversatz {@code q} liegt. */
+    /** Smallest display offset that is not before source offset {@code q}. */
     public int displayOffset(int q) {
         for (int d = 0; d < toSource.length; d++) {
             if (toSource[d] >= q) {
@@ -111,7 +111,7 @@ public final class LineDisplay {
         return text.length();
     }
 
-    /** Stile des Anzeigezeichens {@code d}; leer außerhalb. */
+    /** Styles of display character {@code d}; empty outside. */
     public Set<Style> stylesAt(int d) {
         for (Run l : runs) {
             if (d >= l.start() && d < l.end()) {
@@ -121,7 +121,7 @@ public final class LineDisplay {
         return Set.of();
     }
 
-    /** Index des Zeichens zwischen den Klammern der Checkbox in der Quellzeile, oder -1. */
+    /** Index of the character between the checkbox brackets in the source line, or -1. */
     public int checkboxSourceIndex() {
         return checkboxIndex;
     }

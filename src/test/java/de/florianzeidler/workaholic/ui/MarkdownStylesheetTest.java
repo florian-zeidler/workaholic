@@ -12,12 +12,12 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Der Editor bildet CSS-Klassen aus den Namen der Stil-Werte ("md-" + Name in Kleinbuchstaben,
- * "_" wird "-"). Fehlt die Regel in der CSS-Datei, bleibt die Formatierung ohne Fehler aus.
+ * The editor builds CSS classes from the names of the Style values ("md-" + lower-case name,
+ * "_" becomes "-"). If the rule is missing in the CSS file, the formatting silently does not appear.
  */
 class MarkdownStylesheetTest {
 
-    /** Stile ohne eigene Regel in markdown-editor.css. */
+    /** Styles without a rule of their own in markdown-editor.css. */
     private static final Set<Style> WITHOUT_RULE =
             EnumSet.of(Style.NUMBERED, Style.CHECKBOX_OPEN, Style.CHECKBOX_DONE);
 

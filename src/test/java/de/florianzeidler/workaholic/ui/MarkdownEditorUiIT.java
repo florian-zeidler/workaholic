@@ -116,7 +116,7 @@ class MarkdownEditorUiIT {
         WaitForAsyncUtils.waitForFxEvents();
         assertThat(editor.getMarkdown()).isEqualTo("Anfang\n- [x] Aufgabe");
         assertThat(editor.displayText(1)).isEqualTo("☑ Aufgabe");
-        robot.sleep(600); // sonst zählt der zweite Klick als Doppelklick
+        robot.sleep(600); // otherwise the second click counts as a double click
         robot.clickOn("☑ ");
         WaitForAsyncUtils.waitForFxEvents();
         assertThat(editor.getMarkdown()).isEqualTo("Anfang\n- [ ] Aufgabe");
@@ -138,11 +138,11 @@ class MarkdownEditorUiIT {
         caretAt(robot, 1, 0);
         robot.press(KeyCode.HOME).release(KeyCode.HOME);
         WaitForAsyncUtils.waitForFxEvents();
-        // Rückschritt am Zeilenanfang verbindet mit der (formatierten) Vorzeile
+        // Backspace at the start of a line joins with the (formatted) previous line
         robot.press(KeyCode.BACK_SPACE).release(KeyCode.BACK_SPACE);
         WaitForAsyncUtils.waitForFxEvents();
         assertThat(editor.getMarkdown()).isEqualTo("**a****b**\n**c**");
-        // Entf am Zeilenende verbindet mit der formatierten Folgezeile
+        // Delete at the end of a line joins with the formatted next line
         caretAt(robot, 0, 0);
         robot.press(KeyCode.END).release(KeyCode.END);
         WaitForAsyncUtils.waitForFxEvents();

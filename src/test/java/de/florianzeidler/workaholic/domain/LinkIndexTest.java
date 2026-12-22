@@ -90,7 +90,7 @@ class LinkIndexTest {
         Note fresh = a.withContent("Neu", "", T0);
         index.update(fresh);
         assertThat(index.backlinks(fresh)).isEmpty();
-        // B wird angepasst und neu aufgenommen
+        // B is adjusted and re-added
         index.update(b.withContent("B", "[[Neu]]", T0));
         assertThat(title(index.backlinks(fresh))).containsExactly("B");
         assertThat(index.backlinks(a)).isEmpty();

@@ -30,12 +30,12 @@ import org.fxmisc.richtext.model.TwoDimensional.Bias;
 
 
 /**
- * Editor mit Live-Vorschau: Markdown wird formatiert angezeigt, nur die Zeile der Schreibmarke
- * (bei Auswahl alle Zeilen der Auswahl, in Code-Blöcken der ganze Block) zeigt den rohen Text.
+ * Editor with live preview: Markdown is shown formatted, only the line of the caret
+ * (with a selection all selected lines, in code blocks the whole block) shows the raw text.
  *
- * <p>Der Markdown-Text liegt zeilenweise im Modell ({@link #getMarkdown()}). Die Fläche zeigt für
- * formatierte Zeilen einen daraus abgeleiteten Anzeigetext ohne Markierungen. Bearbeitet werden
- * kann nur, wo die Zeile roh ist; die Anzeige verändert den Inhalt nie.
+ * <p>The Markdown text is held line by line in the model ({@link #getMarkdown()}). For formatted
+ * lines the area shows a display text derived from it, without markup. Editing is only possible
+ * where the line is raw; the display never changes the content.
  */
 public final class MarkdownEditor extends StyleClassedTextArea {
 
@@ -63,7 +63,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
     public MarkdownEditor() {
         getStylesheets().add(MarkdownEditor.class.getResource("markdown-editor.css").toExternalForm());
         setWrapText(true);
-        // Eigener Verlauf: der eingebaute würde die Umschaltung roh/formatiert mit zurücknehmen.
+        // Own history: the built-in one would also undo the switch between raw and formatted.
         setUndoManager(UndoUtils.noOpUndoManager());
         plainTextChanges().subscribe(this::onChange);
         caretPositionProperty().addListener((o, a, b) -> scheduleSync());
@@ -75,30 +75,30 @@ public final class MarkdownEditor extends StyleClassedTextArea {
 
     // ---------------------------------------------------------------- API
 
-    /** Der unveränderte Markdown-Text. */
+    /** The unchanged Markdown text. */
     public String getMarkdown() {
         return String.join("\n", source);
     }
 
-    /** Ersetzt den Inhalt; die Schreibmarke steht danach am Anfang. */
+    /** Replaces the content; the caret is at the start afterwards. */
     public void setMarkdown(String text) {
         undoStack.clear();
         redoStack.clear();
         load(text);
     }
 
-    /** Wird mit dem Titel aufgerufen, wenn ein formatierter Wikilink angeklickt wird. */
+    /** Called with the title when a formatted wikilink is clicked. */
     public void setLinkHandler(Consumer<String> handler) {
         this.linkHandler = handler;
     }
 
-    /** Löst Wikilink-Ziele für die Einfärbung (fehlend/mehrdeutig) auf. */
+    /** Resolves wikilink targets for coloring (missing/ambiguous). */
     public void setResolver(Function<String, LinkResolution> resolver) {
         this.resolver = resolver;
         restyle();
     }
 
-    /** Zeichnet alle Zeilen neu, z. B. wenn sich Notizen geändert haben. */
+    /** Redraws all lines, e.g. when notes have changed. */
     public void restyle() {
         for (int i = 0; i < styledKinds.size(); i++) {
             styledKinds.set(i, null);
@@ -106,17 +106,17 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         reconcile();
     }
 
-    /** Ob die Zeile gerade roh angezeigt wird. */
+    /** Whether the line is currently shown raw. */
     public boolean isRaw(int line) {
         return line >= rawFrom && line <= rawTo;
     }
 
-    /** Angezeigter Text der Zeile (roh oder formatiert). */
+    /** Displayed text of the line (raw or formatted). */
     public String displayText(int line) {
         return getParagraph(line).getText();
     }
 
-    // ---------------------------------------------------------------- Laden
+    // ---------------------------------------------------------------- Loading
 
     private void load(String text) {
         internal = true;
@@ -135,7 +135,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         reconcile();
     }
 
-    // ---------------------------------------------------------------- Änderungen
+    // ---------------------------------------------------------------- Changes
 
     private void onChange(org.fxmisc.richtext.model.PlainTextChange ch) {
         if (internal) {
@@ -146,7 +146,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         int delta = countNewlines(ch.getInserted()) - removed;
         int start = offsetToPosition(pos, Bias.Forward).getMajor();
         if (start < rawFrom || start + removed > rawTo) {
-            // Sollte nicht vorkommen: Änderung außerhalb der rohen Zeilen verwerfen.
+            // Should not happen: discard a change outside the raw lines.
             Platform.runLater(() -> load(getMarkdown()));
             return;
         }
@@ -206,7 +206,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         reconcile();
     }
 
-    // ---------------------------------------------------------------- Abgleich Anzeige <-> Modell
+    // ---------------------------------------------------------------- Reconciling display <-> model
 
     private void scheduleSync() {
         if (internal || scheduled) {
@@ -222,7 +222,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         return raw ? LineDisplay.raw(z, segments) : LineDisplay.from(z, segments);
     }
 
-    /** Bringt die Anzeige in Einklang mit Schreibmarke, Auswahl und Modell. */
+    /** Brings the display in line with caret, selection and model. */
     void reconcile() {
         scheduled = false;
         if (internal || getParagraphs().size() != source.size()) {
@@ -260,14 +260,14 @@ public final class MarkdownEditor extends StyleClassedTextArea {
             }
             int newAnchorCol = anchorCol;
             int newCaretCol = caretCol;
-            // Schreibmarke über die Umschaltung roh <-> formatiert retten
+            // Preserve the caret across the switch raw <-> formatted
             if (lines.contains(anchorPara)) {
                 newAnchorCol = convertColumn(anchorPara, anchorCol, from, to);
             }
             if (lines.contains(caretPara)) {
                 newCaretCol = convertColumn(caretPara, caretCol, from, to);
             }
-            // Zusammenhängende Läufe von hinten nach vorn ersetzen
+            // Replace contiguous runs from back to front
             List<int[]> runs = new ArrayList<>();
             for (int i : lines) {
                 int[] last = runs.isEmpty() ? null : runs.get(runs.size() - 1);
@@ -286,7 +286,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
             dirty.clear();
             rawFrom = from;
             rawTo = to;
-            // Das Ersetzen von Text kann die Schreibmarke verschieben: immer wiederherstellen.
+            // Replacing text can move the caret: always restore it.
             int a = position(anchorPara, newAnchorCol).toOffset();
             int c = position(caretPara, newCaretCol).toOffset();
             if (a != getAnchor() || c != getCaretPosition()) {
@@ -301,7 +301,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         }
     }
 
-    /** Spalte einer Zeile nach dem Umschalten (alter Zustand: rohVon..rohBis). */
+    /** Column of a line after switching (old state: rawFrom..rawTo). */
     private int convertColumn(int line, int column, int newFrom, int newTo) {
         boolean wasRaw = line >= rawFrom && line <= rawTo;
         boolean isRaw = line >= newFrom && line <= newTo;
@@ -391,7 +391,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         return k;
     }
 
-    // ---------------------------------------------------------------- Maus
+    // ---------------------------------------------------------------- Mouse
 
     private void onMouse(MouseEvent e) {
         if (e.getButton() != MouseButton.PRIMARY || e.getClickCount() != 1 || e.isShiftDown()) {
@@ -407,7 +407,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         }
     }
 
-    /** Klick auf Zeichen {@code spalte} der Anzeigezeile; true, wenn er einen Link oder eine Checkbox traf. */
+    /** Click on character {@code column} of the display line; true if it hit a link or a checkbox. */
     boolean click(int line, int column) {
         reconcile();
         if (line < 0 || line >= source.size() || isRaw(line)) {
@@ -442,7 +442,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         reconcile();
     }
 
-    // ---------------------------------------------------------------- Tasten
+    // ---------------------------------------------------------------- Keys
 
     private void onKey(KeyEvent e) {
         if (new KeyCodeCombination(KeyCode.Z, KeyCombination.SHORTCUT_DOWN).match(e)) {
@@ -462,7 +462,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         }
         int line = getCurrentParagraph();
         if (e.getCode() == KeyCode.BACK_SPACE && getCaretColumn() == 0 && line > 0) {
-            // Zeilenumbruch löschen: die Vorzeile muss dazu roh sein
+            // Deleting a line break: the previous line must be raw for that
             reconcile();
             extraLine = line - 1;
             reconcile();

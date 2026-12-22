@@ -12,7 +12,7 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 import org.yaml.snakeyaml.nodes.Tag;
 import org.yaml.snakeyaml.representer.Representer;
 
-/** Liest und schreibt Notizen als Markdown mit YAML-Front-Matter (siehe docs/datenformat.md). */
+/** Reads and writes notes as Markdown with YAML front matter (see docs/datenformat.md). */
 public final class NoteSerializer {
 
     private static final String DELIMITER = "---";
@@ -84,7 +84,7 @@ public final class NoteSerializer {
         }
     }
 
-    /** YAML liest unquotierte Zeitstempel als Datum, quotierte als Text; beides ist erlaubt. */
+    /** YAML reads unquoted timestamps as dates and quoted ones as text; both are allowed. */
     private static Instant timestamp(Map<?, ?> header, String key) {
         Object value = header.get(key);
         if (value instanceof java.util.Date d) {

@@ -18,7 +18,7 @@ import org.testfx.framework.junit5.ApplicationExtension;
 import org.testfx.framework.junit5.Start;
 import org.testfx.util.WaitForAsyncUtils;
 
-/** Laden, Bearbeiten und Speichern mit echten Dateien: die Anzeige ändert nie den Inhalt. */
+/** Loading, editing and saving with real files: the display never changes the content. */
 @ExtendWith(ApplicationExtension.class)
 class MarkdownEditorIT {
 
@@ -67,12 +67,12 @@ class MarkdownEditorIT {
         Path file = store(CONTENT);
         byte[] before = Files.readAllBytes(file);
         Note n = load();
-        repo = new NoteRepository(data); // wie die App: ein Repository für Laden und Speichern
+        repo = new NoteRepository(data); // like the app: one repository for loading and saving
         repo.load();
 
         robot.interact(() -> editor.setMarkdown(n.content()));
         WaitForAsyncUtils.waitForFxEvents();
-        // Schreibmarke durch alle Zeilen wandern lassen: Anzeige wechselt, Inhalt nicht
+        // Move the caret through all lines: the display switches, the content does not
         int lines = n.content().split("\n", -1).length;
         for (int i = 0; i < lines; i++) {
             int z = i;
@@ -90,7 +90,7 @@ class MarkdownEditorIT {
         Path file = store(CONTENT);
         String before = Files.readString(file);
         Note n = load();
-        repo = new NoteRepository(data); // wie die App: ein Repository für Laden und Speichern
+        repo = new NoteRepository(data); // like the app: one repository for loading and saving
         repo.load();
         robot.interact(() -> editor.setMarkdown(n.content()));
         WaitForAsyncUtils.waitForFxEvents();

@@ -5,18 +5,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Plan für das Anpassen der Links, wenn eine Notiz einen neuen Titel bekommt.
+ * Plan for adjusting links when a note gets a new title.
  *
- * @param links Anzahl der anzupassenden Links
- * @param geaenderte die Notizen mit angepasstem Text (nur solche, deren Text sich ändert)
+ * @param links number of links to adjust
+ * @param changed the notes with adjusted text (only those whose text changes)
  */
 public record RenamePlan(int links, List<Note> changed) {
 
     public static final RenamePlan EMPTY = new RenamePlan(0, List.of());
 
     /**
-     * Berechnet die Anpassung. Links werden nur angepasst, wenn der alte Titel die umbenannte Notiz
-     * trifft (bei mehrdeutigem Titel: sie ist die zuletzt geänderte) und der neue Titel verlinkbar ist.
+     * Computes the adjustment. Links are only adjusted if the old title resolves to the renamed note
+     * (for an ambiguous title: it is the most recently modified one) and the new title can be linked.
      */
     public static RenamePlan plan(List<Note> all, Note renamed, String newTitle, Instant now) {
         String old = renamed.title();

@@ -3,9 +3,9 @@ package de.florianzeidler.workaholic.domain;
 import java.util.List;
 
 /**
- * Eine Notiz, die per Wikilink auf eine andere verweist.
+ * A note that links to another one via wikilink.
  *
- * @param quelle die verweisende Notiz
- * @param zeilen die Zeilen mit dem Link, auf etwa 120 Zeichen gekürzt (eine je Zeile im Text)
+ * @param source the linking note
+ * @param lines the lines containing the link, shortened to about 120 characters (one per line in the text)
  */
 public record Backlink(Note source, List<String> lines) {}

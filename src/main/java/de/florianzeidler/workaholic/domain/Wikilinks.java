@@ -5,22 +5,22 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Erkennt und ersetzt Wikilinks ({@code [[Titel]]}, {@code [[Titel|Anzeigetext]]}) im Markdown-Text.
- * Links in Code-Blöcken und Inline-Code zählen nicht.
+ * Detects and replaces wikilinks ({@code [[Title]]}, {@code [[Title|Label]]}) in Markdown text.
+ * Links in code blocks and inline code do not count.
  */
 public final class Wikilinks {
 
     /**
-     * Ein Link im Text.
+     * A link in the text.
      *
-     * @param start Index von {@code [[}
-     * @param ende Index hinter {@code ]]}
-     * @param ziel Titel des Ziels (getrimmt)
-     * @param anzeigeRoh Text hinter {@code |} unverändert, oder {@code null}
+     * @param start index of {@code [[}
+     * @param end index after {@code ]]}
+     * @param target title of the target (trimmed)
+     * @param rawLabel text after {@code |} unchanged, or {@code null}
      */
     public record Link(int start, int end, String target, String rawLabel) {
 
-        /** Angezeigter Text: der Anzeigetext, sonst der Titel. */
+        /** Displayed text: the label, otherwise the title. */
         public String label() {
             return rawLabel == null || rawLabel.isBlank() ? target : rawLabel.strip();
         }
@@ -28,12 +28,12 @@ public final class Wikilinks {
 
     private Wikilinks() {}
 
-    /** Vergleichsform eines Titels: Ränder gekürzt, Groß-/Kleinschreibung egal. */
+    /** Comparison form of a title: edges trimmed, case ignored. */
     public static String normalized(String title) {
         return title.strip().toLowerCase(Locale.ROOT);
     }
 
-    /** Ob ein Titel in {@code [[…]]} stehen kann. */
+    /** Whether a title can appear inside {@code [[…]]}. */
     public static boolean linkable(String title) {
         String t = title.strip();
         return !t.isEmpty() && t.indexOf('[') < 0 && t.indexOf(']') < 0
@@ -82,7 +82,7 @@ public final class Wikilinks {
         return new Link(start, j + 2, target, bar < 0 ? null : inner.substring(bar + 1));
     }
 
-    /** Ersetzt alle Links auf {@code alt} durch Links auf {@code neu}; Anzeigetexte bleiben erhalten. */
+    /** Replaces all links to {@code oldTitle} with links to {@code newTitle}; labels are kept. */
     public static String rename(String text, String oldTitle, String newTitle) {
         if (!linkable(newTitle)) {
             return text;
@@ -105,16 +105,16 @@ public final class Wikilinks {
         return sb.toString();
     }
 
-    /** Anzahl der Links auf {@code titel}. */
+    /** Number of links to {@code title}. */
     public static int count(String text, String title) {
         String wanted = normalized(title);
         return (int) find(text).stream().filter(l -> normalized(l.target()).equals(wanted)).count();
     }
 
-    /** Markiert Zeichen in Code-Blöcken (``` / ~~~) und Inline-Code. */
+    /** Marks characters in code blocks (``` / ~~~) and inline code. */
     private static boolean[] codeMask(String text) {
         boolean[] mask = new boolean[text.length()];
-        // 1. Zaeune
+        // 1. Fences
         char fence = 0;
         int fenceLength = 0;
         int lineStart = 0;
@@ -144,7 +144,7 @@ public final class Wikilinks {
             }
             lineStart = lineEnd + 1;
         }
-        // 2. Inline-Code ausserhalb der Zaeune, nicht ueber Leerzeilen hinweg
+        // 2. Inline code outside the fences, not across blank lines
         int i = 0;
         while (i < text.length()) {
             if (text.charAt(i) != '`' || mask[i]) {

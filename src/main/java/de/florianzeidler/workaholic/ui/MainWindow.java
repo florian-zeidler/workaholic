@@ -24,7 +24,7 @@ import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 
-/** Links die Notizliste, rechts Titel und Text der gewählten Notiz (Editor mit Live-Vorschau). */
+/** Note list on the left, title and text of the selected note on the right (editor with live preview). */
 public final class MainWindow extends BorderPane {
 
     private final NoteRepository repository;
@@ -153,7 +153,7 @@ public final class MainWindow extends BorderPane {
         backlinksTitle.setText("Rückverweise (" + r.size() + ")");
     }
 
-    /** Öffnet eine Notiz aus den Rückverweisen; ungespeicherte Änderungen werden vorher gespeichert. */
+    /** Opens a note from the backlinks; unsaved changes are saved first. */
     private void openNote(Note target) {
         if (hasUnsavedChanges() && !save()) {
             return;
@@ -192,7 +192,7 @@ public final class MainWindow extends BorderPane {
 
     private void newNote() {
         Note n = Note.create(Instant.now());
-        // Erst beim Speichern wird eine Datei angelegt.
+        // A file is only created on save.
         filling = true;
         notes.add(0, n);
         noteList.getSelectionModel().select(n);
@@ -201,7 +201,7 @@ public final class MainWindow extends BorderPane {
         title.requestFocus();
     }
 
-    /** Speichert die aktuelle Notiz; false, wenn nichts gespeichert wurde. */
+    /** Saves the current note; false if nothing was saved. */
     private boolean save() {
         if (current == null) {
             return false;

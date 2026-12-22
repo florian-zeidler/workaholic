@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 class MarkdownLinesTest {
 
-    /** Kurzform: "M:# |T:Titel" für Markierung bzw. Text, mit Stilen in eckigen Klammern. */
+    /** Short form: "M:# |T:Titel" for markup or text, with styles in square brackets. */
     private static String f(String line) {
         return describe(line, MarkdownLines.split(line));
     }

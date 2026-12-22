@@ -3,14 +3,14 @@ package de.florianzeidler.workaholic.ui;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 
-/** Fragen und Warnungen an den Benutzer; in Tests ersetzbar. */
+/** Questions and warnings to the user; replaceable in tests. */
 public interface UserPrompts {
 
     boolean confirm(String question);
 
     void warn(String text);
 
-    /** Echte Dialoge. */
+    /** Real dialogs. */
     static UserPrompts dialogs() {
         return new UserPrompts() {
             @Override
