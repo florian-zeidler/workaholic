@@ -72,36 +72,46 @@ public final class MarkdownZeilen {
     /** Rolle jeder Zeile; der Zaun-Zustand läuft über Zeilen, wie in {@link Wikilinks}. */
     public static ZeilenArt[] arten(List<String> zeilen) {
         ZeilenArt[] arten = new ZeilenArt[zeilen.size()];
-        char zaun = 0;
-        int zaunLaenge = 0;
+        char offen = 0;
+        int offenLaenge = 0;
         for (int i = 0; i < arten.length; i++) {
-            String z = zeilen.get(i);
-            int einzug = 0;
-            while (einzug < z.length() && z.charAt(einzug) == ' ') {
-                einzug++;
+            Zaun zaun = zaunIn(zeilen.get(i));
+            if (zaun != null && offen == 0 && zaun.laenge() >= 3) {
+                offen = zaun.zeichen();
+                offenLaenge = zaun.laenge();
+                arten[i] = ZeilenArt.ZAUN_AUF;
+            } else if (zaun != null && zaun.schliesst(offen, offenLaenge)) {
+                offen = 0;
+                arten[i] = ZeilenArt.ZAUN_ZU;
+            } else {
+                arten[i] = offen != 0 ? ZeilenArt.CODE : ZeilenArt.NORMAL;
             }
-            int s = einzug;
-            if (einzug <= 3 && s < z.length() && (z.charAt(s) == '`' || z.charAt(s) == '~')) {
-                char c = z.charAt(s);
-                int n = 0;
-                while (s + n < z.length() && z.charAt(s + n) == c) {
-                    n++;
-                }
-                if (zaun == 0 && n >= 3) {
-                    zaun = c;
-                    zaunLaenge = n;
-                    arten[i] = ZeilenArt.ZAUN_AUF;
-                    continue;
-                }
-                if (zaun == c && n >= zaunLaenge && z.substring(s + n).isBlank()) {
-                    zaun = 0;
-                    arten[i] = ZeilenArt.ZAUN_ZU;
-                    continue;
-                }
-            }
-            arten[i] = zaun != 0 ? ZeilenArt.CODE : ZeilenArt.NORMAL;
         }
         return arten;
+    }
+
+    /** Zaun-Zeichen ({@code `} oder {@code ~}) am Zeilenanfang, mit Länge und Rest der Zeile. */
+    private record Zaun(char zeichen, int laenge, String rest) {
+        boolean schliesst(char offen, int offenLaenge) {
+            return zeichen == offen && laenge >= offenLaenge && rest.isBlank();
+        }
+    }
+
+    /** Liefert den Zaun am Zeilenanfang (höchstens 3 Leerzeichen Einzug) oder {@code null}. */
+    private static Zaun zaunIn(String z) {
+        int s = 0;
+        while (s < z.length() && z.charAt(s) == ' ') {
+            s++;
+        }
+        if (s > 3 || s >= z.length() || (z.charAt(s) != '`' && z.charAt(s) != '~')) {
+            return null;
+        }
+        char c = z.charAt(s);
+        int ende = s;
+        while (ende < z.length() && z.charAt(ende) == c) {
+            ende++;
+        }
+        return new Zaun(c, ende - s, z.substring(ende));
     }
 
     /** Erste und letzte Zeile des Code-Blocks, zu dem Zeile {@code i} gehört; sonst {@code {i, i}}. */
