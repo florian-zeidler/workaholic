@@ -10,16 +10,47 @@ Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) (`MAJOR.MINO
 
 ## Ablauf
 
-1. Sicherstellen, dass `main` grün ist (`./mvnw verify`).
-2. Tag setzen und pushen: `git tag v0.1.0 && git push origin v0.1.0`
-3. Der Release-Workflow baut auf Windows und macOS ein ausführbares JAR
-   und hängt es an ein GitHub Release mit automatisch erzeugten Release Notes.
+1. In ein Ticket schreiben: `@claude Release 0.1.0`. Ohne Versionsnummer schlägt
+   Claude eine vor und wartet auf die Bestätigung.
+2. Claude prüft `main` und setzt den Tag `v0.1.0`.
+3. Der Workflow `release.yml` testet, baut auf Windows und macOS, startet beide
+   Pakete zur Probe und legt das GitHub Release mit automatisch erzeugten
+   Release Notes an.
 4. Release prüfen.
 
-## Ausführbares JAR
+Von Hand geht es genauso: `git tag v0.1.0 origin/main && git push origin v0.1.0`.
 
-`./mvnw package` erzeugt `target/workaholic-<version>-executable.jar`.
-Start: `java -jar workaholic-<version>-executable.jar` (Java 25 nötig).
-Die JavaFX-Bibliotheken sind plattformspezifisch, daher gibt es ein JAR je
-Betriebssystem (Windows, macOS); es wird jeweils auf dem Zielsystem gebaut.
-Kein Release auf Maven Central, keine Signierung.
+Bei PRs, die `release.yml` oder `pom.xml` ändern, läuft ein Probebau ohne
+Veröffentlichung.
+
+## Ablauf für Claude
+
+1. Fehlt die Version in der Anfrage, schlag anhand der seit dem letzten Tag
+   gemergten PRs und der Regeln oben eine vor. Setz noch keinen Tag und warte auf
+   die Bestätigung.
+2. Die Version hat die Form `X.Y.Z`, ist höher als das letzte Release, und der Tag
+   `vX.Y.Z` existiert noch nicht. Verschiebe oder lösche nie einen Tag.
+3. Der letzte CI-Lauf für den neuesten Commit auf `main` ist grün:
+   `gh run list --workflow ci.yml --branch main --limit 1 --json headSha,status,conclusion`.
+   Ist er rot oder läuft er noch, setz keinen Tag und melde das.
+4. Tag setzen und pushen: `git fetch origin main`, `git tag vX.Y.Z origin/main`,
+   `git push origin vX.Y.Z`. Wird der Push abgelehnt, melde das mit dem Befehl, den
+   Florian selbst ausführen kann.
+5. Im Ergebnis-Kommentar die Version und den Lauf des Workflows `Release` verlinken.
+
+## Pakete
+
+| System | Datei | Voraussetzung |
+|---|---|---|
+| Windows | `workaholic-<version>-windows.jar` | Java 25 |
+| macOS (Apple Silicon) | `workaholic-<version>-macos-arm64.zip` | keine, Java ist enthalten |
+
+- **Windows:** Start mit `java -jar workaholic-<version>-windows.jar`.
+- **macOS:** ZIP entpacken und `Workaholic.app` starten. Die App ist nicht bei Apple
+  beglaubigt. Beim ersten Start blockiert macOS sie deshalb; freigeben unter
+  Systemeinstellungen, Datenschutz & Sicherheit, „Dennoch öffnen“.
+
+Die JavaFX-Bibliotheken sind plattformspezifisch, daher wird jedes Paket auf seinem
+Zielsystem gebaut. Lokal erzeugt `./mvnw package` das JAR für das eigene System unter
+`target/workaholic-<version>-executable.jar`.
+Kein Release auf Maven Central, keine Signierung mit Entwicklerzertifikat.
