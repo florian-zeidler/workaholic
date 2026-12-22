@@ -2,8 +2,8 @@ package de.florianzeidler.workaholic.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.florianzeidler.workaholic.domain.Notiz;
-import de.florianzeidler.workaholic.storage.NotizRepository;
+import de.florianzeidler.workaholic.domain.Note;
+import de.florianzeidler.workaholic.storage.NoteRepository;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,7 +22,7 @@ import org.testfx.util.WaitForAsyncUtils;
 @ExtendWith(ApplicationExtension.class)
 class MarkdownEditorIT {
 
-    private static final String INHALT = """
+    private static final String CONTENT = """
             # Überschrift mit Ümläuten 😀
 
             Text mit **fett**, _kursiv_, `code` und [[Ziel|Anzeige]] sowie [Link](http://x.de).
@@ -39,10 +39,10 @@ class MarkdownEditorIT {
             Ende ohne Zeilenumbruch""";
 
     @TempDir
-    Path daten;
+    Path data;
 
     private MarkdownEditor editor;
-    private NotizRepository repo;
+    private NoteRepository repo;
 
     @Start
     void start(Stage stage) {
@@ -51,75 +51,75 @@ class MarkdownEditorIT {
         stage.show();
     }
 
-    private Path ablegen(String inhalt) {
+    private Path store(String content) {
         Instant t = Instant.parse("2026-01-01T00:00:00Z");
-        repo = new NotizRepository(daten);
-        repo.speichern(Notiz.neu(t).mitInhalt("Test", inhalt, t));
-        return daten.resolve("notizen").resolve("test.md");
+        repo = new NoteRepository(data);
+        repo.save(Note.create(t).withContent("Test", content, t));
+        return data.resolve("notizen").resolve("test.md");
     }
 
-    private Notiz laden() {
-        return new NotizRepository(daten).laden().get(0);
+    private Note load() {
+        return new NoteRepository(data).load().get(0);
     }
 
     @Test
-    void ladenUndSpeichernOhneAenderungIstByteGleich(FxRobot robot) throws IOException {
-        Path datei = ablegen(INHALT);
-        byte[] vorher = Files.readAllBytes(datei);
-        Notiz n = laden();
-        repo = new NotizRepository(daten); // wie die App: ein Repository für Laden und Speichern
-        repo.laden();
+    void loadAndSaveWithoutChangeIsByteIdentical(FxRobot robot) throws IOException {
+        Path file = store(CONTENT);
+        byte[] before = Files.readAllBytes(file);
+        Note n = load();
+        repo = new NoteRepository(data); // wie die App: ein Repository für Laden und Speichern
+        repo.load();
 
-        robot.interact(() -> editor.setMarkdown(n.inhalt()));
+        robot.interact(() -> editor.setMarkdown(n.content()));
         WaitForAsyncUtils.waitForFxEvents();
         // Schreibmarke durch alle Zeilen wandern lassen: Anzeige wechselt, Inhalt nicht
-        int zeilen = n.inhalt().split("\n", -1).length;
-        for (int i = 0; i < zeilen; i++) {
+        int lines = n.content().split("\n", -1).length;
+        for (int i = 0; i < lines; i++) {
             int z = i;
             robot.interact(() -> editor.moveTo(z, 0));
             WaitForAsyncUtils.waitForFxEvents();
         }
-        assertThat(editor.getMarkdown()).isEqualTo(n.inhalt());
+        assertThat(editor.getMarkdown()).isEqualTo(n.content());
 
-        repo.speichern(n.mitInhalt(n.titel(), editor.getMarkdown(), n.geaendert()));
-        assertThat(Files.readAllBytes(datei)).isEqualTo(vorher);
+        repo.save(n.withContent(n.title(), editor.getMarkdown(), n.modified()));
+        assertThat(Files.readAllBytes(file)).isEqualTo(before);
     }
 
     @Test
-    void checkboxKlickAendertGenauEinZeichenInDerDatei(FxRobot robot) throws IOException {
-        Path datei = ablegen(INHALT);
-        String vorher = Files.readString(datei);
-        Notiz n = laden();
-        repo = new NotizRepository(daten); // wie die App: ein Repository für Laden und Speichern
-        repo.laden();
-        robot.interact(() -> editor.setMarkdown(n.inhalt()));
+    void checkboxClickChangesExactlyOneCharacterInFile(FxRobot robot) throws IOException {
+        Path file = store(CONTENT);
+        String before = Files.readString(file);
+        Note n = load();
+        repo = new NoteRepository(data); // wie die App: ein Repository für Laden und Speichern
+        repo.load();
+        robot.interact(() -> editor.setMarkdown(n.content()));
         WaitForAsyncUtils.waitForFxEvents();
         robot.interact(() -> editor.moveTo(0, 0));
         WaitForAsyncUtils.waitForFxEvents();
 
         robot.clickOn("☐ ");
-        repo.speichern(n.mitInhalt(n.titel(), editor.getMarkdown(), n.geaendert()));
+        repo.save(n.withContent(n.title(), editor.getMarkdown(), n.modified()));
 
-        String nachher = Files.readString(datei);
-        assertThat(nachher).hasSameSizeAs(vorher);
-        int unterschiede = 0;
-        for (int i = 0; i < vorher.length(); i++) {
-            if (vorher.charAt(i) != nachher.charAt(i)) {
-                unterschiede++;
-                assertThat(vorher.charAt(i)).isEqualTo(' ');
-                assertThat(nachher.charAt(i)).isEqualTo('x');
+        String after = Files.readString(file);
+        assertThat(after).hasSameSizeAs(before);
+        int differences = 0;
+        for (int i = 0; i < before.length(); i++) {
+            if (before.charAt(i) != after.charAt(i)) {
+                differences++;
+                assertThat(before.charAt(i)).isEqualTo(' ');
+                assertThat(after.charAt(i)).isEqualTo('x');
             }
         }
-        assertThat(unterschiede).isEqualTo(1);
-        assertThat(nachher).contains("- [x] offen");
+        assertThat(differences).isEqualTo(1);
+        assertThat(after).contains("- [x] offen");
     }
 
     @Test
-    void bearbeitenInDerCursorzeileAendertNurDiesenText(FxRobot robot) {
-        robot.interact(() -> editor.setMarkdown(INHALT));
+    void editingInCaretLineChangesOnlyThatText(FxRobot robot) {
+        robot.interact(() -> editor.setMarkdown(CONTENT));
         WaitForAsyncUtils.waitForFxEvents();
         robot.interact(() -> editor.insertText(2, "X"));
         WaitForAsyncUtils.waitForFxEvents();
-        assertThat(editor.getMarkdown()).isEqualTo(INHALT.substring(0, 2) + "X" + INHALT.substring(2));
+        assertThat(editor.getMarkdown()).isEqualTo(CONTENT.substring(0, 2) + "X" + CONTENT.substring(2));
     }
 }

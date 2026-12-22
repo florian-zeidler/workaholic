@@ -7,94 +7,94 @@ import org.junit.jupiter.api.Test;
 
 class WikilinksTest {
 
-    private static List<String> ziele(String text) {
-        return Wikilinks.finden(text).stream().map(Wikilinks.Link::ziel).toList();
+    private static List<String> targets(String text) {
+        return Wikilinks.find(text).stream().map(Wikilinks.Link::target).toList();
     }
 
     @Test
-    void einfacherLink() {
-        List<Wikilinks.Link> l = Wikilinks.finden("Siehe [[Meine Notiz]] hier.");
+    void simpleLink() {
+        List<Wikilinks.Link> l = Wikilinks.find("Siehe [[Meine Notiz]] hier.");
         assertThat(l).hasSize(1);
-        assertThat(l.get(0).ziel()).isEqualTo("Meine Notiz");
-        assertThat(l.get(0).anzeige()).isEqualTo("Meine Notiz");
+        assertThat(l.get(0).target()).isEqualTo("Meine Notiz");
+        assertThat(l.get(0).label()).isEqualTo("Meine Notiz");
         assertThat(l.get(0).start()).isEqualTo(6);
-        assertThat(l.get(0).ende()).isEqualTo(21);
+        assertThat(l.get(0).end()).isEqualTo(21);
     }
 
     @Test
-    void linkMitAnzeigetext() {
-        Wikilinks.Link l = Wikilinks.finden("[[Ziel|dieser Text]]").get(0);
-        assertThat(l.ziel()).isEqualTo("Ziel");
-        assertThat(l.anzeige()).isEqualTo("dieser Text");
+    void linkWithLabel() {
+        Wikilinks.Link l = Wikilinks.find("[[Ziel|dieser Text]]").get(0);
+        assertThat(l.target()).isEqualTo("Ziel");
+        assertThat(l.label()).isEqualTo("dieser Text");
     }
 
     @Test
-    void leererAnzeigetextZeigtTitel() {
-        assertThat(Wikilinks.finden("[[Ziel|]]").get(0).anzeige()).isEqualTo("Ziel");
+    void emptyLabelShowsTitle() {
+        assertThat(Wikilinks.find("[[Ziel|]]").get(0).label()).isEqualTo("Ziel");
     }
 
     @Test
-    void mehrereProZeile() {
-        assertThat(ziele("[[A]] und [[B|b]] sowie [[C]]")).containsExactly("A", "B", "C");
+    void severalPerLine() {
+        assertThat(targets("[[A]] und [[B|b]] sowie [[C]]")).containsExactly("A", "B", "C");
     }
 
     @Test
-    void umlauteUndSonderzeichen() {
-        assertThat(ziele("[[Äpfel & Öl: 100% süß?]] [[日本語]]")).containsExactly("Äpfel & Öl: 100% süß?", "日本語");
+    void umlautsAndSpecialCharacters() {
+        assertThat(targets("[[Äpfel & Öl: 100% süß?]] [[日本語]]")).containsExactly("Äpfel & Öl: 100% süß?", "日本語");
     }
 
     @Test
-    void randLeerzeichenWerdenGekuerzt() {
-        assertThat(ziele("[[  Ziel  | Text ]]")).containsExactly("Ziel");
+    void edgeBlanksAreTrimmed() {
+        assertThat(targets("[[  Ziel  | Text ]]")).containsExactly("Ziel");
     }
 
     @Test
-    void codeBlockUndInlineCodeZaehlenNicht() {
+    void codeBlockAndInlineCodeDoNotCount() {
         String text = "[[A]]\n```\n[[B]]\n```\n`[[C]]` und ``[[D]]`` [[E]]\n~~~\n[[F]]\n~~~\n[[G]]";
-        assertThat(ziele(text)).containsExactly("A", "E", "G");
+        assertThat(targets(text)).containsExactly("A", "E", "G");
     }
 
     @Test
-    void laengererZaunSchliesstNichtMitKuerzerem() {
-        assertThat(ziele("````\n[[A]]\n```\n[[B]]\n````\n[[C]]")).containsExactly("C");
+    void longerFenceDoesNotCloseWithShorterOne() {
+        assertThat(targets("````\n[[A]]\n```\n[[B]]\n````\n[[C]]")).containsExactly("C");
     }
 
     @Test
-    void ungeschlossenerInlineCodeIstKeiner() {
-        assertThat(ziele("`kein Ende [[A]]")).containsExactly("A");
+    void unclosedInlineCodeIsNone() {
+        assertThat(targets("`kein Ende [[A]]")).containsExactly("A");
     }
 
     @Test
-    void unvollstaendigeLinksWerdenIgnoriert() {
-        assertThat(ziele("Text [[ohne Ende")).isEmpty();
-        assertThat(ziele("[[A]")).isEmpty();
-        assertThat(ziele("[[]] [[ | x]]")).isEmpty();
-        assertThat(ziele("[[a\nb]]")).isEmpty();
-        assertThat(ziele("[[kaputt [[Gut]]")).containsExactly("Gut");
+    void incompleteLinksAreIgnored() {
+        assertThat(targets("Text [[ohne Ende")).isEmpty();
+        assertThat(targets("[[A]")).isEmpty();
+        assertThat(targets("[[]] [[ | x]]")).isEmpty();
+        assertThat(targets("[[a\nb]]")).isEmpty();
+        assertThat(targets("[[kaputt [[Gut]]")).containsExactly("Gut");
     }
 
     @Test
-    void umbenennenBehaeltAnzeigetextUndIgnoriertGrossKlein() {
+    void renameKeepsLabelAndIgnoresCase() {
         String text = "[[alt]] [[ALT|Text]] [[Anders]] `[[Alt]]`";
-        assertThat(Wikilinks.umbenennen(text, "Alt", "Neu"))
+        assertThat(Wikilinks.rename(text, "Alt", "Neu"))
                 .isEqualTo("[[Neu]] [[Neu|Text]] [[Anders]] `[[Alt]]`");
     }
 
     @Test
-    void umbenennenOhneTreffer() {
+    void renameWithoutMatch() {
         String text = "nichts [[Anderes]]";
-        assertThat(Wikilinks.umbenennen(text, "Alt", "Neu")).isEqualTo(text);
+        assertThat(Wikilinks.rename(text, "Alt", "Neu")).isEqualTo(text);
     }
 
     @Test
-    void nichtVerlinkbarerNeuerTitelAendertNichts() {
-        assertThat(Wikilinks.umbenennen("[[Alt]]", "Alt", "a|b")).isEqualTo("[[Alt]]");
-        assertThat(Wikilinks.verlinkbar("a]b")).isFalse();
-        assertThat(Wikilinks.verlinkbar("Gut")).isTrue();
+    void unlinkableNewTitleChangesNothing() {
+        assertThat(Wikilinks.rename("[[Alt]]", "Alt", "a|b")).isEqualTo("[[Alt]]");
+        assertThat(Wikilinks.linkable("a]b")).isFalse();
+        assertThat(Wikilinks.linkable("Gut")).isTrue();
     }
 
     @Test
-    void zaehlen() {
-        assertThat(Wikilinks.zaehlen("[[a]] [[A|x]] [[b]]", " a ")).isEqualTo(2);
+    void count() {
+        assertThat(Wikilinks.count("[[a]] [[A|x]] [[b]]", " a ")).isEqualTo(2);
     }
 }

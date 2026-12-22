@@ -2,9 +2,9 @@ package de.florianzeidler.workaholic.storage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.florianzeidler.workaholic.domain.Aufloesung;
-import de.florianzeidler.workaholic.domain.Notiz;
-import de.florianzeidler.workaholic.domain.Umbenennung;
+import de.florianzeidler.workaholic.domain.LinkResolution;
+import de.florianzeidler.workaholic.domain.Note;
+import de.florianzeidler.workaholic.domain.RenamePlan;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,51 +19,51 @@ class WikilinkIT {
     private static final Instant T1 = Instant.parse("2026-02-01T00:00:00Z");
 
     @TempDir
-    Path daten;
+    Path data;
 
-    private Notiz anlegen(NotizRepository repo, String titel, String inhalt, Instant zeit) {
-        Notiz n = Notiz.neu(zeit).mitInhalt(titel, inhalt, zeit);
-        repo.speichern(n);
+    private Note createNote(NoteRepository repo, String title, String content, Instant timestamp) {
+        Note n = Note.create(timestamp).withContent(title, content, timestamp);
+        repo.save(n);
         return n;
     }
 
     @Test
-    void umbenennenPasstLinksInMehrerenDateienAnUndLaesstAndereByteGleich() throws IOException {
-        NotizRepository repo = new NotizRepository(daten);
-        Notiz ziel = anlegen(repo, "Alt", "Inhalt", T0);
-        anlegen(repo, "Eins", "Siehe [[Alt]] und [[alt|dort]].\nÄÖ `[[Alt]]`", T0);
-        anlegen(repo, "Zwei", "```\n[[Alt]]\n```\n[[ALT]]", T0);
-        anlegen(repo, "Drei", "Kein Link, nur [[Anderes]].\r\nZeile", T0);
-        Path drei = daten.resolve("notizen").resolve("drei.md");
-        byte[] vorher = Files.readAllBytes(drei);
+    void renameAdjustsLinksInSeveralFilesAndLeavesOthersByteIdentical() throws IOException {
+        NoteRepository repo = new NoteRepository(data);
+        Note target = createNote(repo, "Alt", "Inhalt", T0);
+        createNote(repo, "Eins", "Siehe [[Alt]] und [[alt|dort]].\nÄÖ `[[Alt]]`", T0);
+        createNote(repo, "Zwei", "```\n[[Alt]]\n```\n[[ALT]]", T0);
+        createNote(repo, "Drei", "Kein Link, nur [[Anderes]].\r\nZeile", T0);
+        Path three = data.resolve("notizen").resolve("drei.md");
+        byte[] before = Files.readAllBytes(three);
 
-        NotizRepository frisch = new NotizRepository(daten);
-        List<Notiz> alle = frisch.laden();
-        Umbenennung plan = Umbenennung.planen(alle, ziel, "Neu", T1);
+        NoteRepository fresh = new NoteRepository(data);
+        List<Note> all = fresh.load();
+        RenamePlan plan = RenamePlan.plan(all, target, "Neu", T1);
         assertThat(plan.links()).isEqualTo(3);
-        assertThat(plan.geaenderte()).hasSize(2);
-        plan.geaenderte().forEach(frisch::speichern);
+        assertThat(plan.changed()).hasSize(2);
+        plan.changed().forEach(fresh::save);
 
-        String eins = Files.readString(daten.resolve("notizen").resolve("eins.md"));
-        assertThat(eins).endsWith("---\nSiehe [[Neu]] und [[Neu|dort]].\nÄÖ `[[Alt]]`");
-        String zwei = Files.readString(daten.resolve("notizen").resolve("zwei.md"));
-        assertThat(zwei).endsWith("---\n```\n[[Alt]]\n```\n[[Neu]]");
-        assertThat(Files.readAllBytes(drei)).isEqualTo(vorher);
-        assertThat(daten.resolve("notizen").resolve("alt.md")).isRegularFile();
+        String one = Files.readString(data.resolve("notizen").resolve("eins.md"));
+        assertThat(one).endsWith("---\nSiehe [[Neu]] und [[Neu|dort]].\nÄÖ `[[Alt]]`");
+        String two = Files.readString(data.resolve("notizen").resolve("zwei.md"));
+        assertThat(two).endsWith("---\n```\n[[Alt]]\n```\n[[Neu]]");
+        assertThat(Files.readAllBytes(three)).isEqualTo(before);
+        assertThat(data.resolve("notizen").resolve("alt.md")).isRegularFile();
     }
 
     @Test
-    void fehlendeUndMehrdeutigeZieleWerdenAufgeloest() {
-        NotizRepository repo = new NotizRepository(daten);
-        anlegen(repo, "Ziel", "alt", T0);
-        Notiz neuer = anlegen(repo, "ziel", "neu", T1);
-        anlegen(repo, "Einzel", "x", T0);
+    void missingAndAmbiguousTargetsAreResolved() {
+        NoteRepository repo = new NoteRepository(data);
+        createNote(repo, "Ziel", "alt", T0);
+        Note newer = createNote(repo, "ziel", "neu", T1);
+        createNote(repo, "Einzel", "x", T0);
 
-        List<Notiz> alle = new NotizRepository(daten).laden();
-        Aufloesung mehr = Aufloesung.aufloesen(alle, "ZIEL");
-        assertThat(mehr.mehrdeutig()).isTrue();
-        assertThat(mehr.ziel().id()).isEqualTo(neuer.id());
-        assertThat(Aufloesung.aufloesen(alle, " einzel ").treffer()).isEqualTo(1);
-        assertThat(Aufloesung.aufloesen(alle, "Gibt es nicht").fehlt()).isTrue();
+        List<Note> all = new NoteRepository(data).load();
+        LinkResolution more = LinkResolution.resolve(all, "ZIEL");
+        assertThat(more.ambiguous()).isTrue();
+        assertThat(more.target().id()).isEqualTo(newer.id());
+        assertThat(LinkResolution.resolve(all, " einzel ").hitCount()).isEqualTo(1);
+        assertThat(LinkResolution.resolve(all, "Gibt es nicht").missing()).isTrue();
     }
 }

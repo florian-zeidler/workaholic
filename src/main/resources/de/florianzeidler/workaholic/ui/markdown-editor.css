@@ -1,15 +1,15 @@
 .md-h1 { -fx-font-size: 26px; -fx-font-weight: bold; }
 .md-h2 { -fx-font-size: 21px; -fx-font-weight: bold; }
 .md-h3 { -fx-font-size: 17px; -fx-font-weight: bold; }
-.md-fett { -fx-font-weight: bold; }
-.md-kursiv { -fx-font-style: italic; }
+.md-bold { -fx-font-weight: bold; }
+.md-italic { -fx-font-style: italic; }
 .md-code { -fx-font-family: "Monospaced"; -rtfx-background-color: #eeeeee; }
-.md-codeblock { -fx-font-family: "Monospaced"; -rtfx-background-color: #eeeeee; }
-.md-zitat { -fx-fill: #666666; -fx-font-style: italic; }
-.md-liste { }
+.md-code-block { -fx-font-family: "Monospaced"; -rtfx-background-color: #eeeeee; }
+.md-quote { -fx-fill: #666666; -fx-font-style: italic; }
+.md-list { }
 .md-checkbox { -fx-font-size: 15px; }
 .md-link { -fx-fill: #1a5fb4; -fx-underline: true; }
 .md-wikilink { -fx-fill: #1a5fb4; -fx-underline: true; }
-.wikilink-fehlt { -fx-fill: #c0392b; -fx-font-style: italic; }
-.wikilink-mehrdeutig { -fx-fill: #b9770e; }
-.md-markierung { -fx-fill: #999999; }
+.wikilink-missing { -fx-fill: #c0392b; -fx-font-style: italic; }
+.wikilink-ambiguous { -fx-fill: #b9770e; }
+.md-markup { -fx-fill: #999999; }

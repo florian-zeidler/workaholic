@@ -8,4 +8,4 @@ import java.util.List;
  * @param quelle die verweisende Notiz
  * @param zeilen die Zeilen mit dem Link, auf etwa 120 Zeichen gekürzt (eine je Zeile im Text)
  */
-public record Rueckverweis(Notiz quelle, List<String> zeilen) {}
+public record Backlink(Note source, List<String> lines) {}

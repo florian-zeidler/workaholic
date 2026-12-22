@@ -2,7 +2,7 @@ package de.florianzeidler.workaholic.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.florianzeidler.workaholic.domain.MarkdownZeilen.Stil;
+import de.florianzeidler.workaholic.domain.MarkdownLines.Style;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Test;
 class MarkdownStylesheetTest {
 
     /** Stile ohne eigene Regel in markdown-editor.css. */
-    private static final Set<Stil> OHNE_REGEL =
-            EnumSet.of(Stil.NUMMERIERT, Stil.CHECKBOX_OFFEN, Stil.CHECKBOX_ERLEDIGT);
+    private static final Set<Style> WITHOUT_RULE =
+            EnumSet.of(Style.NUMBERED, Style.CHECKBOX_OPEN, Style.CHECKBOX_DONE);
 
     private static String css() throws IOException {
         try (InputStream in = MarkdownEditor.class.getResourceAsStream("markdown-editor.css")) {
@@ -29,15 +29,15 @@ class MarkdownStylesheetTest {
     }
 
     @Test
-    void jederStilHatEineCssRegelOderIstAlsAusnahmeGelistet() throws IOException {
+    void everyStyleHasCssRuleOrIsListedAsException() throws IOException {
         String css = css();
-        for (Stil stil : Stil.values()) {
-            String klasse = ".md-" + stil.name().toLowerCase(Locale.ROOT).replace('_', '-');
-            if (OHNE_REGEL.contains(stil)) {
-                assertThat(css).as("%s hat keine Regel", klasse).doesNotContain(klasse + " ");
+        for (Style style : Style.values()) {
+            String styleClass = ".md-" + style.name().toLowerCase(Locale.ROOT).replace('_', '-');
+            if (WITHOUT_RULE.contains(style)) {
+                assertThat(css).as("%s hat keine Regel", styleClass).doesNotContain(styleClass + " ");
             } else {
-                assertThat(css).as("Regel für %s", klasse).containsPattern(
-                        java.util.regex.Pattern.quote(klasse) + "\\s*\\{");
+                assertThat(css).as("Regel für %s", styleClass).containsPattern(
+                        java.util.regex.Pattern.quote(styleClass) + "\\s*\\{");
             }
         }
     }

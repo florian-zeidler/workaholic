@@ -10,118 +10,118 @@ class LinkIndexTest {
 
     private static final Instant T0 = Instant.parse("2026-01-01T00:00:00Z");
 
-    private static Notiz notiz(String titel, String inhalt) {
-        return Notiz.neu(T0).mitInhalt(titel, inhalt, T0);
+    private static Note note(String title, String content) {
+        return Note.create(T0).withContent(title, content, T0);
     }
 
-    private static List<String> titel(List<Rueckverweis> r) {
-        return r.stream().map(x -> x.quelle().titel()).toList();
-    }
-
-    @Test
-    void findetVerweisendeNotizMitZeile() {
-        Notiz a = notiz("A", "");
-        Notiz b = notiz("B", "erste\nsiehe [[A]] hier\nletzte");
-        LinkIndex index = LinkIndex.aufbauen(List.of(a, b));
-        List<Rueckverweis> r = index.rueckverweise(a);
-        assertThat(titel(r)).containsExactly("B");
-        assertThat(r.get(0).zeilen()).containsExactly("siehe [[A]] hier");
-        assertThat(index.rueckverweise(b)).isEmpty();
+    private static List<String> title(List<Backlink> r) {
+        return r.stream().map(x -> x.source().title()).toList();
     }
 
     @Test
-    void anzeigetextLinkZaehltWieNormalerLink() {
-        Notiz a = notiz("A", "");
-        Notiz b = notiz("B", "[[a|dorthin]]");
-        assertThat(titel(LinkIndex.aufbauen(List.of(a, b)).rueckverweise(a))).containsExactly("B");
+    void findsLinkingNoteWithLine() {
+        Note a = note("A", "");
+        Note b = note("B", "erste\nsiehe [[A]] hier\nletzte");
+        LinkIndex index = LinkIndex.build(List.of(a, b));
+        List<Backlink> r = index.backlinks(a);
+        assertThat(title(r)).containsExactly("B");
+        assertThat(r.get(0).lines()).containsExactly("siehe [[A]] hier");
+        assertThat(index.backlinks(b)).isEmpty();
     }
 
     @Test
-    void mehrereLinksAusDerselbenNotizSindMehrereZeilen() {
-        Notiz a = notiz("A", "");
-        Notiz b = notiz("B", "[[A]] eins\nzwei [[A]] und [[A|nochmal]]\ndrei [[A]]");
-        List<Rueckverweis> r = LinkIndex.aufbauen(List.of(a, b)).rueckverweise(a);
+    void labelLinkCountsLikePlainLink() {
+        Note a = note("A", "");
+        Note b = note("B", "[[a|dorthin]]");
+        assertThat(title(LinkIndex.build(List.of(a, b)).backlinks(a))).containsExactly("B");
+    }
+
+    @Test
+    void severalLinksFromSameNoteAreSeveralLines() {
+        Note a = note("A", "");
+        Note b = note("B", "[[A]] eins\nzwei [[A]] und [[A|nochmal]]\ndrei [[A]]");
+        List<Backlink> r = LinkIndex.build(List.of(a, b)).backlinks(a);
         assertThat(r).hasSize(1);
-        assertThat(r.get(0).zeilen()).containsExactly("[[A]] eins", "zwei [[A]] und [[A|nochmal]]", "drei [[A]]");
+        assertThat(r.get(0).lines()).containsExactly("[[A]] eins", "zwei [[A]] und [[A|nochmal]]", "drei [[A]]");
     }
 
     @Test
-    void linksInCodeZaehlenNicht() {
-        Notiz a = notiz("A", "");
-        Notiz b = notiz("B", "```\n[[A]]\n```\nund `[[A]]`");
-        assertThat(LinkIndex.aufbauen(List.of(a, b)).rueckverweise(a)).isEmpty();
+    void linksInCodeDoNotCount() {
+        Note a = note("A", "");
+        Note b = note("B", "```\n[[A]]\n```\nund `[[A]]`");
+        assertThat(LinkIndex.build(List.of(a, b)).backlinks(a)).isEmpty();
     }
 
     @Test
-    void selbstverweisErscheintNicht() {
-        Notiz a = notiz("A", "ich [[A]]");
-        assertThat(LinkIndex.aufbauen(List.of(a)).rueckverweise(a)).isEmpty();
+    void selfLinkDoesNotAppear() {
+        Note a = note("A", "ich [[A]]");
+        assertThat(LinkIndex.build(List.of(a)).backlinks(a)).isEmpty();
     }
 
     @Test
-    void neueNotizLinkHinzugefuegtUndEntfernt() {
-        Notiz a = notiz("A", "");
-        Notiz b = notiz("B", "kein Link");
-        LinkIndex index = LinkIndex.aufbauen(List.of(a));
-        assertThat(index.rueckverweise(a)).isEmpty();
-        index.aktualisieren(b);
-        assertThat(index.rueckverweise(a)).isEmpty();
-        Notiz b2 = b.mitInhalt("B", "jetzt [[A]]", T0);
-        index.aktualisieren(b2);
-        assertThat(titel(index.rueckverweise(a))).containsExactly("B");
-        index.aktualisieren(b2.mitInhalt("B", "wieder weg", T0));
-        assertThat(index.rueckverweise(a)).isEmpty();
+    void newNoteLinkAddedAndRemoved() {
+        Note a = note("A", "");
+        Note b = note("B", "kein Link");
+        LinkIndex index = LinkIndex.build(List.of(a));
+        assertThat(index.backlinks(a)).isEmpty();
+        index.update(b);
+        assertThat(index.backlinks(a)).isEmpty();
+        Note b2 = b.withContent("B", "jetzt [[A]]", T0);
+        index.update(b2);
+        assertThat(title(index.backlinks(a))).containsExactly("B");
+        index.update(b2.withContent("B", "wieder weg", T0));
+        assertThat(index.backlinks(a)).isEmpty();
     }
 
     @Test
-    void geloeschteNotizVerschwindet() {
-        Notiz a = notiz("A", "");
-        Notiz b = notiz("B", "[[A]]");
-        LinkIndex index = LinkIndex.aufbauen(List.of(a, b));
-        index.entfernen(b.id());
-        assertThat(index.rueckverweise(a)).isEmpty();
+    void deletedNoteDisappears() {
+        Note a = note("A", "");
+        Note b = note("B", "[[A]]");
+        LinkIndex index = LinkIndex.build(List.of(a, b));
+        index.remove(b.id());
+        assertThat(index.backlinks(a)).isEmpty();
     }
 
     @Test
-    void umbenennenWirktSofort() {
-        Notiz a = notiz("A", "");
-        Notiz b = notiz("B", "[[A]]");
-        LinkIndex index = LinkIndex.aufbauen(List.of(a, b));
-        Notiz neu = a.mitInhalt("Neu", "", T0);
-        index.aktualisieren(neu);
-        assertThat(index.rueckverweise(neu)).isEmpty();
+    void renameTakesEffectImmediately() {
+        Note a = note("A", "");
+        Note b = note("B", "[[A]]");
+        LinkIndex index = LinkIndex.build(List.of(a, b));
+        Note fresh = a.withContent("Neu", "", T0);
+        index.update(fresh);
+        assertThat(index.backlinks(fresh)).isEmpty();
         // B wird angepasst und neu aufgenommen
-        index.aktualisieren(b.mitInhalt("B", "[[Neu]]", T0));
-        assertThat(titel(index.rueckverweise(neu))).containsExactly("B");
-        assertThat(index.rueckverweise(a)).isEmpty();
+        index.update(b.withContent("B", "[[Neu]]", T0));
+        assertThat(title(index.backlinks(fresh))).containsExactly("B");
+        assertThat(index.backlinks(a)).isEmpty();
     }
 
     @Test
-    void beiGleichemTitelNurDieZuletztGeaenderteNotiz() {
-        Notiz alt = notiz("A", "");
-        Notiz neu = Notiz.neu(T0).mitInhalt("A", "", T0.plusSeconds(60));
-        Notiz b = notiz("B", "[[A]]");
-        LinkIndex index = LinkIndex.aufbauen(List.of(alt, neu, b));
-        assertThat(index.rueckverweise(alt)).isEmpty();
-        assertThat(titel(index.rueckverweise(neu))).containsExactly("B");
+    void withSameTitleOnlyTheLastModifiedNote() {
+        Note old = note("A", "");
+        Note fresh = Note.create(T0).withContent("A", "", T0.plusSeconds(60));
+        Note b = note("B", "[[A]]");
+        LinkIndex index = LinkIndex.build(List.of(old, fresh, b));
+        assertThat(index.backlinks(old)).isEmpty();
+        assertThat(title(index.backlinks(fresh))).containsExactly("B");
     }
 
     @Test
-    void kurzeZeileBleibtUnveraendert() {
-        assertThat(LinkIndex.kuerzen("  [[A]] kurz  ", 2)).isEqualTo("[[A]] kurz");
+    void shortLineStaysUnchanged() {
+        assertThat(LinkIndex.shorten("  [[A]] kurz  ", 2)).isEqualTo("[[A]] kurz");
     }
 
     @Test
-    void langeZeileWirdAuf120ZeichenGekuerzt() {
-        String zeile = "[[A]] " + "x".repeat(300);
-        String k = LinkIndex.kuerzen(zeile, 0);
-        assertThat(k).hasSize(LinkIndex.MAX_ZEILE).startsWith("[[A]] ").endsWith("…");
+    void longLineIsShortenedTo120Characters() {
+        String line = "[[A]] " + "x".repeat(300);
+        String k = LinkIndex.shorten(line, 0);
+        assertThat(k).hasSize(LinkIndex.MAX_LINE_LENGTH).startsWith("[[A]] ").endsWith("…");
     }
 
     @Test
-    void linkWeitHintenBleibtSichtbar() {
-        String zeile = "x".repeat(300) + " [[A]] " + "y".repeat(300);
-        String k = LinkIndex.kuerzen(zeile, 301);
-        assertThat(k).contains("[[A]]").hasSizeLessThanOrEqualTo(LinkIndex.MAX_ZEILE);
+    void linkFarBackStaysVisible() {
+        String line = "x".repeat(300) + " [[A]] " + "y".repeat(300);
+        String k = LinkIndex.shorten(line, 301);
+        assertThat(k).contains("[[A]]").hasSizeLessThanOrEqualTo(LinkIndex.MAX_LINE_LENGTH);
     }
 }
