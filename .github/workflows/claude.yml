@@ -13,10 +13,17 @@ on:
 jobs:
   claude:
     if: |
-      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
-      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      github.event.sender.type == 'User' && (
+        (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+        (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      )
+    # Kommentare zum selben Ticket oder PR nacheinander abarbeiten, weil sie
+    # auf demselben Branch landen.
+    concurrency:
+      group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -24,11 +31,68 @@ jobs:
       issues: write
       id-token: write
       actions: read # Required for Claude to read CI results on PRs
+    env:
+      NUMMER: ${{ github.event.issue.number || github.event.pull_request.number }}
+      IST_PR: ${{ github.event.pull_request != null || github.event.issue.pull_request != null }}
+      BASIS: ${{ github.event.repository.default_branch }}
+      LAUF_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
+      # Pro Ticket ein Branch: Gibt es schon einen offenen PR, geht es auf dessen
+      # Branch weiter, sonst auf claude/issue-<Nummer>.
+      - name: Branch bestimmen
+        id: branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          pr=""
+          if [ "$IST_PR" = "true" ]; then
+            art=pr
+            branch=$(gh pr view "$NUMMER" --json state,headRefName --jq 'select(.state == "OPEN") | .headRefName')
+            if [ -n "$branch" ]; then pr=$NUMMER; fi
+          else
+            art=issue
+            # Auch ältere Branches mit Zeitstempel (claude/issue-15-2026...) erkennen.
+            treffer=$(gh pr list --state open --limit 200 --json number,headRefName \
+              --jq "[.[] | select(.headRefName | test(\"^claude/issue-$NUMMER(-|\$)\"))] | max_by(.number) // empty | \"\(.number) \(.headRefName)\"")
+            pr=${treffer%% *}
+            branch=${treffer#* }
+          fi
+
+          neu=false
+          if [ -z "$branch" ]; then
+            branch="claude/$art-$NUMMER"
+            # Ein Branch, dessen PR schon gemergt oder geschlossen ist, wird nicht weiterverwendet.
+            if [ "$(gh pr list --state all --head "$branch" --json number --jq length)" != "0" ]; then
+              branch="$branch-$GITHUB_RUN_NUMBER"
+            fi
+            vorhanden=$(gh api "repos/$GH_REPO/git/matching-refs/heads/$branch" --jq "any(.[]; .ref == \"refs/heads/$branch\")")
+            if [ "$vorhanden" != "true" ]; then neu=true; fi
+          fi
+
+          if [ "$neu" = "true" ]; then ref=$BASIS; else ref=$branch; fi
+          {
+            echo "name=$branch"
+            echo "pr=$pr"
+            echo "neu=$neu"
+            echo "ref=$ref"
+          } >> "$GITHUB_OUTPUT"
+          echo "Branch: $branch (neu: $neu, offener PR: ${pr:-keiner})"
+
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          fetch-depth: 1
+          ref: ${{ steps.branch.outputs.ref }}
+          fetch-depth: 0
+          # Sonst pusht git mit dem GITHUB_TOKEN statt mit dem Token der
+          # Claude-App, und GitHub startet für diese Pushes keine CI.
+          persist-credentials: false
+      - name: Neuen Branch anlegen
+        if: steps.branch.outputs.neu == 'true'
+        env:
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: git switch -c "$BRANCH"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -44,11 +108,83 @@ jobs:
           additional_permissions: |
             actions: read
 
-          # Optional: Give a custom prompt to Claude. If this is not specified, Claude will perform the instructions specified in the comment that tagged it.
-          # prompt: 'Update the pull request description to include a summary of changes.'
+          # Die PRs stammen von claude[bot]. Ohne diese Einstellung dürfte Claude
+          # dort ./mvnw nicht ausführen. Das Repo ist privat, Forks bleiben gesperrt.
+          restrict_untrusted_prs: "false"
 
-          # Optional: Add claude_args to customize behavior and configuration
+          # Mit eigenem Prompt legt die Action keinen Branch mit Zeitstempel an.
+          # Außerdem scheitert ihr Standardmodus bei PRs in SHA-256-Repos
+          # ("Unexpected head SHA").
+          prompt: |
+            Du bearbeitest im Repo ${{ github.repository }} eine Anfrage von @${{ github.actor }}.
+
+            - Anlass: ${{ github.event_name }} zu ${{ env.IST_PR == 'true' && 'PR' || 'Issue' }} #${{ env.NUMMER }}
+            - Link: ${{ github.event.comment.html_url || github.event.review.html_url || github.event.issue.html_url }}
+            - ID des Kommentars: ${{ github.event.comment.id || github.event.review.id || 'keine' }}
+            - Arbeitsbranch (bereits ausgecheckt): ${{ steps.branch.outputs.name }}
+            - Offener PR dazu: ${{ steps.branch.outputs.pr && format('#{0}', steps.branch.outputs.pr) || 'noch keiner' }}
+            - Basis-Branch: ${{ env.BASIS }}
+            - Lauf: ${{ env.LAUF_URL }}
+
+            <anfrage>
+            ${{ github.event.comment.body || github.event.review.body || github.event.issue.body }}
+            </anfrage>
+
+            Ablauf:
+            1. Schreib sofort mit `gh issue comment` oder `gh pr comment` einen kurzen
+               Kommentar an #${{ env.NUMMER }}, dass du daran arbeitest, mit dem Link zum Lauf.
+               Bearbeite am Ende genau diesen Kommentar mit dem Ergebnis, statt
+               einen zweiten zu schreiben.
+            2. Lies das Ticket mit allen Kommentaren. Gibt es einen offenen PR, lies auch
+               dessen Beschreibung, Review-Kommentare und CI-Ergebnisse. Berücksichtige
+               frühere Kommentare, die noch offen sind.
+            3. Ist nur eine Frage zu beantworten, ein Plan zu schreiben oder etwas unklar,
+               antworte im Kommentar und ändere keinen Code. Leg dann keinen PR an.
+            4. Sonst setz die Anfrage nach den Regeln der CLAUDE.md um, committe und
+               pushe mit `git push -u origin HEAD`.
+            5. Gibt es noch keinen offenen PR, leg ihn direkt nach dem Push selbst an:
+               `gh pr create --base ${{ env.BASIS }} --head ${{ steps.branch.outputs.name }} --title ... --body-file ...`
+               Der PR-Text folgt der CLAUDE.md. Geht es um ein Issue, enthält er
+               "Closes #<Issue-Nummer>". Gibt es schon einen PR, bring dessen
+               Beschreibung bei Bedarf auf den neuen Stand.
+            6. Nenne im Ergebnis-Kommentar, was du geändert und getestet hast, und
+               verlinke den PR.
+
+            Regeln:
+            - Arbeite nur auf dem Arbeitsbranch. Leg keinen weiteren Branch an.
+            - Merge nie einen PR und pushe nie auf ${{ env.BASIS }}. Das Mergen macht Florian.
+            - Schreib auf Deutsch und verwende in Kommentaren nie die Erwähnung, die dich startet.
+
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options
-          claude_args: '--allowed-tools "Bash(gh pr *),Bash(./mvnw:*)"'
+          claude_args: |
+            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(./mvnw:*),Bash(git:*),Bash(gh pr:*),Bash(gh issue:*),Bash(gh run:*),Bash(gh api:*)"
+            --disallowedTools "Bash(gh pr merge:*)"
 
+      - name: Prüfen, ob der PR da ist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          set -euo pipefail
+          vorhanden=$(gh api "repos/$GH_REPO/git/matching-refs/heads/$BRANCH" --jq "any(.[]; .ref == \"refs/heads/$BRANCH\")")
+          if [ "$vorhanden" != "true" ]; then
+            echo "Nichts gepusht, kein PR nötig."
+            exit 0
+          fi
+          voraus=$(gh api "repos/$GH_REPO/compare/$BASIS...$BRANCH" --jq .ahead_by)
+          offen=$(gh pr list --state open --head "$BRANCH" --json number --jq length)
+          if [ "$voraus" != "0" ] && [ "$offen" = "0" ]; then
+            echo "::error::$BRANCH hat $voraus Commits, aber keinen offenen PR."
+            exit 1
+          fi
+
+      - name: Fehlschlag melden
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/$GH_REPO/issues/$NUMMER/comments" \
+            -f body="Der Claude-Lauf ist fehlgeschlagen oder hat keinen PR angelegt: [Protokoll]($LAUF_URL)"
