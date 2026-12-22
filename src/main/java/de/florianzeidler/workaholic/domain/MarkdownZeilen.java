@@ -259,9 +259,6 @@ public final class MarkdownZeilen {
         int pos = einzug;
         while (pos < zeile.length() && zeile.charAt(pos) == '>') {
             pos++;
-            if (pos < zeile.length() && zeile.charAt(pos) == ' ') {
-                pos++;
-            }
             while (pos < zeile.length() && zeile.charAt(pos) == ' ') {
                 pos++;
             }

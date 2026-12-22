@@ -60,3 +60,5 @@ Front-Matter; Links stehen nur im Text und bleiben im Texteditor lesbar.
 - Ändert sich der Titel einer Notiz, werden die Links in anderen Notizen angepasst (nach
   Rückfrage); Anzeigetexte bleiben erhalten. Nur Dateien, deren Text sich ändert, werden neu
   geschrieben.
+- Rückverweise („Rückverweise (n)“ unter der Notiz) werden beim Start im Speicher aufgebaut und
+  beim Speichern je Notiz aktualisiert; es gibt keine zusätzliche Datei und kein Feld im Front-Matter.
