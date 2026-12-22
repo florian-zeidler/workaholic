@@ -152,10 +152,7 @@ public final class MarkdownZeilen {
     private static List<Bereich> normal(String zeile) {
         int len = zeile.length();
         boolean[] inhalt = new boolean[len];
-        List<EnumSet<Stil>> stile = new ArrayList<>(len);
-        for (int i = 0; i < len; i++) {
-            stile.add(EnumSet.noneOf(Stil.class));
-        }
+        List<EnumSet<Stil>> stile = leereStile(len);
         int einzug = 0;
         while (einzug < len && (zeile.charAt(einzug) == ' ' || zeile.charAt(einzug) == '\t')) {
             einzug++;
@@ -176,6 +173,15 @@ public final class MarkdownZeilen {
         return laeufe(len, inhalt, stile);
     }
 
+    /** Pro Zeichen eine leere Stilmenge. */
+    private static List<EnumSet<Stil>> leereStile(int len) {
+        List<EnumSet<Stil>> stile = new ArrayList<>(len);
+        for (int i = 0; i < len; i++) {
+            stile.add(EnumSet.noneOf(Stil.class));
+        }
+        return stile;
+    }
+
     private static boolean unbehandelt(Node n) {
         return n instanceof ThematicBreak || n instanceof HtmlBlock || n instanceof LinkReferenceDefinition
                 || n instanceof FencedCodeBlock || n instanceof IndentedCodeBlock;
@@ -186,9 +192,7 @@ public final class MarkdownZeilen {
             Stil stil = stilVon(n);
             if (stil != null) {
                 for (SourceSpan s : n.getSourceSpans()) {
-                    for (int i = 0; i < s.getLength(); i++) {
-                        stile.get(versatz + s.getColumnIndex() + i).add(stil);
-                    }
+                    stilSetzen(stile, versatz + s.getColumnIndex(), s.getLength(), stil);
                 }
             }
             if (n instanceof Text || n instanceof HtmlInline) {
@@ -198,22 +202,32 @@ public final class MarkdownZeilen {
                 }
             } else if (n instanceof Code) {
                 for (SourceSpan s : n.getSourceSpans()) {
-                    int a = versatz + s.getColumnIndex();
-                    int e = a + s.getLength();
-                    int ticks = 0;
-                    while (a + ticks < e && zeile.charAt(a + ticks) == '`') {
-                        ticks++;
-                    }
-                    for (int i = a; i < e; i++) {
-                        stile.get(i).add(Stil.CODE);
-                    }
-                    if (e - a > 2 * ticks) {
-                        java.util.Arrays.fill(inhalt, a + ticks, e - ticks, true);
-                    }
+                    codeSpanMarkieren(zeile, versatz + s.getColumnIndex(), s.getLength(), inhalt, stile);
                 }
             } else {
                 besuchen(n, zeile, versatz, inhalt, stile);
             }
+        }
+    }
+
+    /** Fügt {@code stil} den {@code laenge} Zeichen ab {@code start} hinzu. */
+    private static void stilSetzen(List<EnumSet<Stil>> stile, int start, int laenge, Stil stil) {
+        for (int i = start; i < start + laenge; i++) {
+            stile.get(i).add(stil);
+        }
+    }
+
+    /** Inline-Code: das ganze Span bekommt CODE, nur das Innere zwischen den Backticks ist Inhalt. */
+    private static void codeSpanMarkieren(String zeile, int start, int laenge, boolean[] inhalt,
+            List<EnumSet<Stil>> stile) {
+        int ende = start + laenge;
+        int ticks = 0;
+        while (start + ticks < ende && zeile.charAt(start + ticks) == '`') {
+            ticks++;
+        }
+        stilSetzen(stile, start, laenge, Stil.CODE);
+        if (laenge > 2 * ticks) {
+            java.util.Arrays.fill(inhalt, start + ticks, ende - ticks, true);
         }
     }
 
@@ -259,28 +273,20 @@ public final class MarkdownZeilen {
         int markeEnde = pos + m.end();
         boolean nummeriert = Character.isDigit(zeile.charAt(pos));
         Stil stil = nummeriert ? Stil.NUMMERIERT : Stil.LISTE;
-        for (int i = pos; i < markeEnde; i++) {
-            stile.get(i).add(stil);
-            stile.get(i).add(Stil.LISTE);
-            inhalt[i] = nummeriert;
-        }
+        stilSetzen(stile, pos, markeEnde - pos, stil);
+        stilSetzen(stile, pos, markeEnde - pos, Stil.LISTE);
+        java.util.Arrays.fill(inhalt, pos, markeEnde, nummeriert);
         Matcher c = CHECKBOX.matcher(zeile.substring(markeEnde));
         if (c.find()) {
             Stil box = c.group(2).equals(" ") ? Stil.CHECKBOX_OFFEN : Stil.CHECKBOX_ERLEDIGT;
-            for (int i = markeEnde; i < markeEnde + c.end(); i++) {
-                stile.get(i).add(box);
-                inhalt[i] = false;
-            }
+            stilSetzen(stile, markeEnde, c.end(), box);
+            java.util.Arrays.fill(inhalt, markeEnde, markeEnde + c.end(), false);
         }
     }
 
     private static void wikilinks(String zeile, boolean[] inhalt, List<EnumSet<Stil>> stile) {
         for (Wikilinks.Link l : Wikilinks.finden(zeile)) {
-            boolean code = false;
-            for (int i = l.start(); i < l.ende(); i++) {
-                code |= stile.get(i).contains(Stil.CODE);
-            }
-            if (code) {
+            if (enthaeltStil(stile, l.start(), l.ende(), Stil.CODE)) {
                 continue;
             }
             int innenVon = l.start() + 2;
@@ -299,11 +305,21 @@ public final class MarkdownZeilen {
             while (textBis > textVon && Character.isWhitespace(zeile.charAt(textBis - 1))) {
                 textBis--;
             }
+            stilSetzen(stile, l.start(), l.ende() - l.start(), Stil.WIKILINK);
             for (int i = l.start(); i < l.ende(); i++) {
-                stile.get(i).add(Stil.WIKILINK);
                 inhalt[i] = i >= textVon && i < textBis;
             }
         }
+    }
+
+    /** Ob mindestens ein Zeichen in {@code [von, bis)} den Stil hat. */
+    private static boolean enthaeltStil(List<EnumSet<Stil>> stile, int von, int bis, Stil stil) {
+        for (int i = von; i < bis; i++) {
+            if (stile.get(i).contains(stil)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<Bereich> laeufe(int len, boolean[] inhalt, List<EnumSet<Stil>> stile) {
