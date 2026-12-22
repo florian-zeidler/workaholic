@@ -67,6 +67,7 @@ public final class MainWindow extends BorderPane {
         title.setPromptText(Messages.get("note.title.prompt"));
         text.setId("text");
         text.setLinkHandler(this::openLink);
+        text.setSuggestionSource(() -> notes);
         text.setResolver(t -> LinkResolution.resolve(notes, t));
         VBox.setVgrow(text, Priority.ALWAYS);
 

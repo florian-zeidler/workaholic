@@ -1,6 +1,8 @@
 package de.florianzeidler.workaholic.ui;
 
 import de.florianzeidler.workaholic.domain.LinkResolution;
+import de.florianzeidler.workaholic.domain.LinkSuggestions;
+import de.florianzeidler.workaholic.domain.Note;
 import de.florianzeidler.workaholic.domain.MarkdownLines;
 import de.florianzeidler.workaholic.domain.MarkdownLines.Style;
 import de.florianzeidler.workaholic.domain.MarkdownLines.LineKind;
@@ -15,7 +17,12 @@ import java.util.List;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import javafx.application.Platform;
+import javafx.geometry.Bounds;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.stage.Popup;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
@@ -56,6 +63,14 @@ public final class MarkdownEditor extends StyleClassedTextArea {
     private Consumer<String> linkHandler = t -> {};
     private Function<String, LinkResolution> resolver = t -> new LinkResolution(null, 1);
 
+    private Supplier<? extends Collection<Note>> suggestionSource = List::of;
+    private final ListView<LinkSuggestions.Suggestion> suggestionList = new ListView<>();
+    private final Popup suggestionPopup = new Popup();
+    private boolean suggestScheduled;
+    private boolean suggestTyped;
+    private int dismissedStart = -1;
+    private boolean swallowKey;
+
     private final Deque<Snapshot> undoStack = new ArrayDeque<>();
     private final Deque<Snapshot> redoStack = new ArrayDeque<>();
     private long lastSnapshot;
@@ -66,10 +81,23 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         // Own history: the built-in one would also undo the switch between raw and formatted.
         setUndoManager(UndoUtils.noOpUndoManager());
         plainTextChanges().subscribe(this::onChange);
-        caretPositionProperty().addListener((o, a, b) -> scheduleSync());
+        caretPositionProperty().addListener((o, a, b) -> {
+            scheduleSync();
+            if (suggestionPopup.isShowing() && !internal) {
+                scheduleSuggest(false);
+            }
+        });
+        disabledProperty().addListener((o, a, b) -> hideSuggestions());
+        initSuggestionPopup();
         anchorProperty().addListener((o, a, b) -> scheduleSync());
         addEventFilter(MouseEvent.MOUSE_PRESSED, this::onMouse);
         addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
+        addEventFilter(KeyEvent.KEY_TYPED, e -> {
+            if (swallowKey) {
+                e.consume();
+            }
+        });
+        addEventFilter(KeyEvent.KEY_RELEASED, e -> swallowKey = false);
         setMarkdown("");
     }
 
@@ -84,6 +112,8 @@ public final class MarkdownEditor extends StyleClassedTextArea {
     public void setMarkdown(String text) {
         undoStack.clear();
         redoStack.clear();
+        hideSuggestions();
+        dismissedStart = -1;
         load(text);
     }
 
@@ -96,6 +126,11 @@ public final class MarkdownEditor extends StyleClassedTextArea {
     public void setResolver(Function<String, LinkResolution> resolver) {
         this.resolver = resolver;
         restyle();
+    }
+
+    /** Source of the note titles for the suggestions after {@code [[}; read on every keystroke, so keep it in memory. */
+    public void setSuggestionSource(Supplier<? extends Collection<Note>> source) {
+        this.suggestionSource = source;
     }
 
     /** Redraws all lines, e.g. when notes have changed. */
@@ -165,6 +200,7 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         }
         rawTo = newTo;
         scheduleSync();
+        scheduleSuggest(true);
     }
 
     private static int countNewlines(String s) {
@@ -445,6 +481,9 @@ public final class MarkdownEditor extends StyleClassedTextArea {
     // ---------------------------------------------------------------- Keys
 
     private void onKey(KeyEvent e) {
+        if (suggestionPopup.isShowing() && onSuggestionKey(e)) {
+            return;
+        }
         if (new KeyCodeCombination(KeyCode.Z, KeyCombination.SHORTCUT_DOWN).match(e)) {
             restore(undoStack, redoStack);
             e.consume();
@@ -480,5 +519,154 @@ public final class MarkdownEditor extends StyleClassedTextArea {
             deleteText(p, p + 1);
             e.consume();
         }
+    }
+
+    // ---------------------------------------------------------------- Link suggestions
+
+    private void initSuggestionPopup() {
+        suggestionList.setId("linkSuggestions");
+        suggestionList.setFocusTraversable(false);
+        suggestionList.setCellFactory(v -> new ListCell<>() {
+            @Override
+            protected void updateItem(LinkSuggestions.Suggestion s, boolean empty) {
+                super.updateItem(s, empty);
+                setText(empty || s == null ? null
+                        : s.create() ? Messages.get("link.suggest.new", s.title()) : s.title());
+            }
+        });
+        suggestionList.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
+            if (e.getButton() == MouseButton.PRIMARY) {
+                e.consume();
+                acceptSuggestion();
+                requestFocus();
+            }
+        });
+        suggestionPopup.getContent().add(suggestionList);
+        suggestionPopup.setAutoHide(false);
+        // Escape is handled here (see onSuggestionKey), also if the popup has the key focus.
+        suggestionPopup.setHideOnEscape(false);
+        suggestionList.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (suggestionPopup.isShowing()) {
+                onSuggestionKey(e);
+            }
+        });
+        focusedProperty().addListener((o, a, focused) -> {
+            if (!focused) {
+                Platform.runLater(() -> {
+                    if (!isFocused() && !suggestionPopup.isFocused()) {
+                        hideSuggestions();
+                    }
+                });
+            }
+        });
+    }
+
+    private void scheduleSuggest(boolean typed) {
+        suggestTyped |= typed;
+        if (!suggestScheduled) {
+            suggestScheduled = true;
+            Platform.runLater(this::refreshSuggestions);
+        }
+    }
+
+    /** The unfinished link at the caret, if the list may be shown there. */
+    private java.util.Optional<LinkSuggestions.Typing> currentTyping() {
+        int line = getCurrentParagraph();
+        if (getSelection().getLength() != 0 || line >= source.size()) {
+            return java.util.Optional.empty();
+        }
+        var typing = LinkSuggestions.typing(source.get(line), getCaretColumn());
+        if (typing.isPresent() && MarkdownLines.kinds(source)[line] != LineKind.NORMAL) {
+            return java.util.Optional.empty();
+        }
+        return typing;
+    }
+
+    private void refreshSuggestions() {
+        suggestScheduled = false;
+        boolean typed = suggestTyped;
+        suggestTyped = false;
+        if (internal || getScene() == null || getScene().getWindow() == null) {
+            return;
+        }
+        var typing = currentTyping();
+        if (typing.isEmpty()) {
+            dismissedStart = -1;
+            hideSuggestions();
+            return;
+        }
+        if (position(getCurrentParagraph(), typing.get().start()).toOffset() == dismissedStart) {
+            hideSuggestions();
+            return;
+        }
+        if (!typed && !suggestionPopup.isShowing()) {
+            return; // moving the caret into an existing link does not open the list
+        }
+        var entries = LinkSuggestions.suggest(suggestionSource.get(), typing.get().text());
+        if (entries.isEmpty()) {
+            hideSuggestions();
+            return;
+        }
+        suggestionList.getItems().setAll(entries);
+        suggestionList.getSelectionModel().selectFirst();
+        suggestionList.setPrefHeight(entries.size() * 24 + 4);
+        suggestionList.setPrefWidth(280);
+        getCaretBounds().ifPresent(this::placeSuggestions);
+    }
+
+    private void placeSuggestions(Bounds caret) {
+        if (suggestionPopup.isShowing()) {
+            suggestionPopup.setAnchorX(caret.getMinX());
+            suggestionPopup.setAnchorY(caret.getMaxY());
+        } else {
+            suggestionPopup.show(this, caret.getMinX(), caret.getMaxY());
+        }
+    }
+
+    private void hideSuggestions() {
+        if (suggestionPopup.isShowing()) {
+            suggestionPopup.hide();
+        }
+    }
+
+    /** Handles the keys of the open list; true if the event was used. */
+    private boolean onSuggestionKey(KeyEvent e) {
+        var model = suggestionList.getSelectionModel();
+        int size = suggestionList.getItems().size();
+        switch (e.getCode()) {
+            case DOWN -> model.select(Math.min(size - 1, model.getSelectedIndex() + 1));
+            case UP -> model.select(Math.max(0, model.getSelectedIndex() - 1));
+            case ENTER, TAB -> {
+                swallowKey = true;
+                acceptSuggestion();
+            }
+            case ESCAPE -> currentTyping().ifPresent(t ->
+                    dismissedStart = position(getCurrentParagraph(), t.start()).toOffset());
+            default -> {
+                return false;
+            }
+        }
+        if (e.getCode() == KeyCode.ESCAPE) {
+            hideSuggestions();
+        } else {
+            suggestionList.scrollTo(model.getSelectedIndex());
+        }
+        e.consume();
+        return true;
+    }
+
+    private void acceptSuggestion() {
+        LinkSuggestions.Suggestion s = suggestionList.getSelectionModel().getSelectedItem();
+        var typing = currentTyping();
+        hideSuggestions();
+        if (s == null || typing.isEmpty()) {
+            return;
+        }
+        int line = getCurrentParagraph();
+        String old = source.get(line);
+        var result = LinkSuggestions.insert(old, typing.get().start(), getCaretColumn(), s.title());
+        int from = position(line, 0).toOffset();
+        replaceText(from, from + old.length(), result.line());
+        moveTo(line, result.caret());
     }
 }

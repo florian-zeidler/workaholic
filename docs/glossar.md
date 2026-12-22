@@ -41,6 +41,7 @@ nach dem deutschen Begriff sortiert.
 | Titel | title | Name einer Notiz |
 | Treffer | hit | Gefundener Link bzw. passende Notiz |
 | Umbenennung | rename | Neuer Titel einer Notiz samt Anpassung der Links |
+| Vorschlag | suggestion | Passender Titel in der Liste beim Tippen von `[[` |
 | Wikilink | wikilink | Link der Form `[[Titel]]` oder `[[Titel\|Anzeigetext]]` |
 | Zaun | fence | Begrenzung eines Code-Blocks (```` ``` ```` oder `~~~`) |
 | Zeile | line | Eine Textzeile des Markdown-Textes |
