@@ -30,11 +30,13 @@ Veröffentlichung.
    die Bestätigung.
 2. Die Version hat die Form `X.Y.Z`, ist höher als das letzte Release, und der Tag
    `vX.Y.Z` existiert noch nicht. Verschiebe oder lösche nie einen Tag.
-3. Der letzte CI-Lauf für den neuesten Commit auf `main` ist grün:
-   `gh run list --workflow ci.yml --branch main --limit 1 --json headSha,status,conclusion`.
-   Ist er rot oder läuft er noch, setz keinen Tag und melde das.
-4. Tag setzen und pushen: `git fetch origin main`, `git tag vX.Y.Z origin/main`,
-   `git push origin vX.Y.Z`. Wird der Push abgelehnt, melde das mit dem Befehl, den
+3. `git fetch origin main`, dann den CI-Lauf für den neuesten Commit auf `main` suchen:
+   `gh run list --workflow ci.yml --branch main --limit 1 --json databaseId,headSha,status,conclusion`.
+   Läuft er noch, warte in diesem Lauf auf sein Ende:
+   `gh run watch <databaseId> --exit-status --interval 20`. Brich deswegen nicht ab.
+   Ist er rot, setz keinen Tag und melde, welcher Test auf welchem System fehlschlug.
+4. Den Tag auf genau den geprüften Commit setzen und pushen:
+   `git tag vX.Y.Z <headSha>`, `git push origin vX.Y.Z`. Wird der Push abgelehnt, melde das mit dem Befehl, den
    Florian selbst ausführen kann.
 5. Im Ergebnis-Kommentar die Version und den Lauf des Workflows `Release` verlinken.
 
