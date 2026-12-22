@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.List;
 import javafx.scene.Scene;
 import javafx.scene.control.ListView;
-import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
@@ -40,7 +39,7 @@ class WikilinkUiIT {
         daten = Files.createTempDirectory("workaholic-ui");
         NotizRepository repo = new NotizRepository(daten);
         anlegen(repo, "Ziel", "Zielinhalt", T0);
-        anlegen(repo, "Start", "Gehe zu [[Ziel|dorthin]] oder [[Neues Thema]].", T1);
+        anlegen(repo, "Start", "Erste Zeile\nGehe zu [[Ziel|dorthin]] oder [[Neues Thema]].", T1);
         Rueckfragen ja = new Rueckfragen() {
             @Override
             public boolean bestaetigen(String frage) {
@@ -62,17 +61,15 @@ class WikilinkUiIT {
     }
 
     @Test
-    void linkInDerVorschauOeffnetZielnotiz(FxRobot robot) {
+    void linkImEditorOeffnetZielnotiz(FxRobot robot) {
         assertThat(titel(robot)).isEqualTo("Start");
-        robot.clickOn("#vorschau");
         robot.clickOn("dorthin");
         assertThat(titel(robot)).isEqualTo("Ziel");
-        assertThat(robot.lookup("#text").queryAs(TextArea.class).getText()).isEqualTo("Zielinhalt");
+        assertThat(robot.lookup("#text").queryAs(MarkdownEditor.class).getMarkdown()).isEqualTo("Zielinhalt");
     }
 
     @Test
     void linkOhneZielLegtNeueNotizAnUndOeffnetSie(FxRobot robot) {
-        robot.clickOn("#vorschau");
         robot.clickOn(".wikilink-fehlt");
         assertThat(titel(robot)).isEqualTo("Neues Thema");
         assertThat(daten.resolve("notizen").resolve("neues-thema.md")).isRegularFile();
@@ -89,11 +86,10 @@ class WikilinkUiIT {
 
         assertThat(fragen).containsExactly("1 Links in 1 Notizen anpassen?");
         String start = Files.readString(daten.resolve("notizen").resolve("start.md"));
-        assertThat(start).endsWith("Gehe zu [[Umbenannt|dorthin]] oder [[Neues Thema]].");
+        assertThat(start).endsWith("Erste Zeile\nGehe zu [[Umbenannt|dorthin]] oder [[Neues Thema]].");
 
         robot.interact(() -> liste.getSelectionModel().select(liste.getItems().stream()
                 .filter(n -> n.titel().equals("Start")).findFirst().orElseThrow()));
-        robot.clickOn("#vorschau");
         robot.clickOn("dorthin");
         assertThat(titel(robot)).isEqualTo("Umbenannt");
     }

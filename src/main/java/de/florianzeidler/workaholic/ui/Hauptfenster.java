@@ -13,24 +13,20 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
-import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
-import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-/** Links die Notizliste, rechts Titel und Text der gewählten Notiz. */
+/** Links die Notizliste, rechts Titel und Text der gewählten Notiz (Editor mit Live-Vorschau). */
 public final class Hauptfenster extends BorderPane {
 
     private final NotizRepository repository;
     private final ObservableList<Notiz> notizen = FXCollections.observableArrayList();
     private final ListView<Notiz> liste = new ListView<>(notizen);
     private final TextField titel = new TextField();
-    private final TextArea text = new TextArea();
-    private final Vorschau vorschau = new Vorschau();
-    private final ToggleButton vorschauSchalter = new ToggleButton("Vorschau");
+    private final MarkdownEditor text = new MarkdownEditor();
     private final Label hinweis = new Label();
     private final Rueckfragen rueckfragen;
     private Notiz aktuell;
@@ -62,7 +58,8 @@ public final class Hauptfenster extends BorderPane {
         titel.setId("titel");
         titel.setPromptText("Titel");
         text.setId("text");
-        text.setPromptText("Text (Markdown)");
+        text.setLinkHandler(this::linkOeffnen);
+        text.setAufloeser(t -> Aufloesung.aufloesen(notizen, t));
         VBox.setVgrow(text, Priority.ALWAYS);
 
         Button neu = new Button("Neue Notiz");
@@ -72,23 +69,15 @@ public final class Hauptfenster extends BorderPane {
         speichern.setId("speichern");
         speichern.setOnAction(e -> {
             speichern();
-            if (vorschauSchalter.isSelected()) {
-                vorschau.zeigen(text.getText(), t -> Aufloesung.aufloesen(notizen, t), this::linkOeffnen);
-            }
+            text.neuStilen();
         });
 
         VBox links = new VBox(8, neu, liste);
         links.setPadding(new Insets(8));
         VBox.setVgrow(liste, Priority.ALWAYS);
-        vorschau.setId("vorschauAnsicht");
-        vorschau.setVisible(false);
-        vorschau.setManaged(false);
-        VBox.setVgrow(vorschau, Priority.ALWAYS);
-        vorschauSchalter.setId("vorschau");
-        vorschauSchalter.selectedProperty().addListener((o, alt, an) -> umschalten(an));
         hinweis.setId("hinweis");
         hinweis.setWrapText(true);
-        VBox rechts = new VBox(8, titel, text, vorschau, hinweis, new HBox(8, speichern, vorschauSchalter));
+        VBox rechts = new VBox(8, titel, text, hinweis, new HBox(8, speichern));
         rechts.setPadding(new Insets(8));
         setLeft(links);
         setCenter(rechts);
@@ -104,22 +93,11 @@ public final class Hauptfenster extends BorderPane {
     private void sperren(boolean ja) {
         titel.setDisable(ja);
         text.setDisable(ja);
-        vorschauSchalter.setDisable(ja);
-    }
-
-    private void umschalten(boolean vorschauAn) {
-        if (vorschauAn) {
-            vorschau.zeigen(text.getText(), t -> Aufloesung.aufloesen(notizen, t), this::linkOeffnen);
-        }
-        vorschau.setVisible(vorschauAn);
-        vorschau.setManaged(vorschauAn);
-        text.setVisible(!vorschauAn);
-        text.setManaged(!vorschauAn);
     }
 
     private boolean geaendert() {
         return aktuell != null
-                && (!aktuell.titel().equals(titel.getText()) || !aktuell.inhalt().equals(text.getText()));
+                && (!aktuell.titel().equals(titel.getText()) || !aktuell.inhalt().equals(text.getMarkdown()));
     }
 
     private void linkOeffnen(String linkTitel) {
@@ -142,17 +120,14 @@ public final class Hauptfenster extends BorderPane {
         liste.getSelectionModel().select(a.ziel());
         fuellt = false;
         anzeigen(a.ziel());
-        hinweis.setText(a.mehrdeutig() ? Vorschau.hinweisMehrdeutig(linkTitel.strip(), a.treffer()) : "");
+        hinweis.setText(a.mehrdeutig() ? hinweisMehrdeutig(linkTitel.strip(), a.treffer()) : "");
     }
 
     private void anzeigen(Notiz n) {
         aktuell = n;
         sperren(false);
         titel.setText(n.titel());
-        text.setText(n.inhalt());
-        if (vorschauSchalter.isSelected()) {
-            vorschau.zeigen(n.inhalt(), t -> Aufloesung.aufloesen(notizen, t), this::linkOeffnen);
-        }
+        text.setMarkdown(n.inhalt());
         hinweis.setText("");
     }
 
@@ -191,7 +166,7 @@ public final class Hauptfenster extends BorderPane {
                 fuellt = false;
             }
         }
-        Notiz n = aktuell.mitInhalt(neuerTitel, text.getText(), jetzt);
+        Notiz n = aktuell.mitInhalt(neuerTitel, text.getMarkdown(), jetzt);
         repository.speichern(n);
         fuellt = true;
         int idx = notizen.indexOf(aktuell);
@@ -204,5 +179,9 @@ public final class Hauptfenster extends BorderPane {
         fuellt = false;
         aktuell = n;
         return true;
+    }
+
+    static String hinweisMehrdeutig(String titel, int treffer) {
+        return treffer + " Notizen heißen „" + titel + "“ – geöffnet wird die zuletzt geänderte.";
     }
 }
