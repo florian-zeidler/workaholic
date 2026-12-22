@@ -167,7 +167,9 @@ class MarkdownEditorUiIT {
         robot.write("zz");
         WaitForAsyncUtils.waitForFxEvents();
         assertThat(editor.getMarkdown()).isEqualTo("# a\nbzz");
-        robot.press(KeyCode.CONTROL, KeyCode.Z).release(KeyCode.Z, KeyCode.CONTROL);
+        boolean mac = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("mac");
+        KeyCode modifier = mac ? KeyCode.META : KeyCode.CONTROL;
+        robot.press(modifier, KeyCode.Z).release(KeyCode.Z, modifier);
         WaitForAsyncUtils.waitForFxEvents();
         assertThat(editor.getMarkdown()).isEqualTo("# a\nb");
     }
