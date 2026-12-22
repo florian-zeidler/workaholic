@@ -6,9 +6,12 @@ import de.florianzeidler.workaholic.domain.Note;
 import de.florianzeidler.workaholic.domain.Backlink;
 import de.florianzeidler.workaholic.domain.RenamePlan;
 import de.florianzeidler.workaholic.storage.NoteRepository;
+import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import javafx.animation.PauseTransition;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
@@ -18,14 +21,19 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.stage.Window;
+import javafx.stage.WindowEvent;
+import javafx.util.Duration;
 
 /** Note list on the left, title and text of the selected note on the right (editor with live preview). */
 public final class MainWindow extends BorderPane {
+
+    /** Pause after the last keystroke before the text is saved. */
+    static final Duration AUTOSAVE_DELAY = Duration.seconds(1);
 
     private final NoteRepository repository;
     private final ObservableList<Note> notes = FXCollections.observableArrayList();
@@ -37,6 +45,7 @@ public final class MainWindow extends BorderPane {
     private final ListView<Backlink> backlinks = new ListView<>();
     private final Label hint = new Label();
     private final UserPrompts prompts;
+    private final PauseTransition autoSave = new PauseTransition(AUTOSAVE_DELAY);
     private Note current;
     private boolean filling;
 
@@ -59,7 +68,13 @@ public final class MainWindow extends BorderPane {
         });
         noteList.getSelectionModel().selectedItemProperty().addListener((o, old, newButton) -> {
             if (!filling && newButton != null) {
-                showNote(newButton);
+                if (flush()) {
+                    Note target = latest(newButton);
+                    selectQuietly(target);
+                    showNote(target);
+                } else {
+                    selectQuietly(current);
+                }
             }
         });
 
@@ -67,6 +82,20 @@ public final class MainWindow extends BorderPane {
         title.setPromptText(Messages.get("note.title.prompt"));
         text.setId("text");
         text.setLinkHandler(this::openLink);
+        text.setChangeListener(autoSave::playFromStart);
+        autoSave.setOnFinished(e -> Platform.runLater(this::autoSaveText));
+        title.setOnAction(e -> commitTitle());
+        title.focusedProperty().addListener((o, was, focused) -> {
+            if (!focused) {
+                commitTitle();
+            }
+        });
+        sceneProperty().addListener((o, a, scene) -> {
+            if (scene != null) {
+                scene.windowProperty().addListener((o2, w1, w) -> watchClose(w));
+                watchClose(scene.getWindow());
+            }
+        });
         text.setSuggestionSource(() -> notes);
         text.setResolver(t -> LinkResolution.resolve(notes, t));
         VBox.setVgrow(text, Priority.ALWAYS);
@@ -74,12 +103,6 @@ public final class MainWindow extends BorderPane {
         Button newButton = new Button(Messages.get("note.new"));
         newButton.setId("newNote");
         newButton.setOnAction(e -> newNote());
-        Button save = new Button(Messages.get("note.save"));
-        save.setId("save");
-        save.setOnAction(e -> {
-            save();
-            text.restyle();
-        });
 
         VBox left = new VBox(8, newButton, noteList);
         left.setPadding(new Insets(8));
@@ -90,8 +113,7 @@ public final class MainWindow extends BorderPane {
         backlinks.setId("backlinks");
         backlinks.setPrefHeight(120);
         backlinks.setCellFactory(v -> new BacklinkCell());
-        VBox right = new VBox(8, title, text, backlinksTitle, backlinks, hint,
-                new HBox(8, save));
+        VBox right = new VBox(8, title, text, backlinksTitle, backlinks, hint);
         right.setPadding(new Insets(8));
         setLeft(left);
         setCenter(right);
@@ -110,19 +132,19 @@ public final class MainWindow extends BorderPane {
         text.setDisable(locked);
     }
 
-    private boolean hasUnsavedChanges() {
-        return current != null
-                && (!current.title().equals(title.getText()) || !current.content().equals(text.getMarkdown()));
-    }
-
     private void openLink(String linkTitle) {
-        if (hasUnsavedChanges() && !save()) {
+        if (!flush()) {
             return;
         }
         LinkResolution a = LinkResolution.resolve(notes, linkTitle);
         if (a.missing()) {
             Note n = Note.create(Instant.now()).withContent(linkTitle.strip(), "", Instant.now());
-            repository.save(n);
+            try {
+                repository.save(n);
+            } catch (UncheckedIOException e) {
+                prompts.warn(Messages.get("save.failed", e.getMessage()));
+                return;
+            }
             linkIndex.update(n);
             filling = true;
             notes.add(0, n);
@@ -132,14 +154,13 @@ public final class MainWindow extends BorderPane {
             hint.setText(Messages.get("note.created", n.title()));
             return;
         }
-        filling = true;
-        noteList.getSelectionModel().select(a.target());
-        filling = false;
+        selectQuietly(a.target());
         showNote(a.target());
         hint.setText(a.ambiguous() ? ambiguousHint(linkTitle.strip(), a.hitCount()) : "");
     }
 
     private void showNote(Note n) {
+        autoSave.stop();
         current = n;
         lock(false);
         title.setText(n.title());
@@ -156,13 +177,11 @@ public final class MainWindow extends BorderPane {
 
     /** Opens a note from the backlinks; unsaved changes are saved first. */
     private void openNote(Note target) {
-        if (hasUnsavedChanges() && !save()) {
+        if (!flush()) {
             return;
         }
-        Note currentNote = notes.stream().filter(x -> x.id().equals(target.id())).findFirst().orElse(target);
-        filling = true;
-        noteList.getSelectionModel().select(currentNote);
-        filling = false;
+        Note currentNote = latest(target);
+        selectQuietly(currentNote);
         showNote(currentNote);
     }
 
@@ -192,55 +211,149 @@ public final class MainWindow extends BorderPane {
     }
 
     private void newNote() {
+        if (!flush()) {
+            return;
+        }
         Note n = Note.create(Instant.now());
         // A file is only created on save.
         filling = true;
         notes.add(0, n);
-        noteList.getSelectionModel().select(n);
         filling = false;
+        selectQuietly(n);
         showNote(n);
         title.requestFocus();
     }
 
-    /** Saves the current note; false if nothing was saved. */
-    private boolean save() {
+    /** The version of the note currently in the list (a rename may have replaced it). */
+    private Note latest(Note n) {
+        return notes.stream().filter(x -> x.id().equals(n.id())).findFirst().orElse(n);
+    }
+
+    private void selectQuietly(Note n) {
+        filling = true;
+        try {
+            noteList.getSelectionModel().select(n);
+        } finally {
+            filling = false;
+        }
+    }
+
+    /** Saves the text after the pause; the title is only taken over when the title field is left. */
+    private void autoSaveText() {
         if (current == null) {
-            return false;
+            return;
         }
+        String error = trySave(false);
+        if (error != null) {
+            prompts.warn(Messages.get("save.failed", error));
+        }
+    }
+
+    private void commitTitle() {
+        if (filling || current == null) {
+            return;
+        }
+        autoSave.stop();
+        String error = trySave(true);
+        if (error != null) {
+            prompts.warn(Messages.get("save.failed", error));
+            return;
+        }
+        text.restyle();
+    }
+
+    /**
+     * Saves pending changes before the note is left. False if saving failed and the user did not
+     * agree to discard the changes.
+     */
+    private boolean flush() {
+        autoSave.stop();
+        if (current == null) {
+            return true;
+        }
+        String error = trySave(true);
+        if (error != null) {
+            return prompts.confirm(Messages.get("save.failed.discard", error));
+        }
+        if (!repository.saved(current.id()) && current.title().isBlank() && current.content().isBlank()) {
+            // Empty new note: no file, no list entry.
+            filling = true;
+            notes.remove(current);
+            filling = false;
+        }
+        return true;
+    }
+
+    private void watchClose(Window window) {
+        if (window != null) {
+            window.addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, e -> {
+                if (!flush()) {
+                    e.consume();
+                }
+            });
+        }
+    }
+
+    /**
+     * Writes the current note if title or text differ from the stored version. Without
+     * {@code withTitle} the title stays as stored. Returns an error text, or null on success.
+     * The editor, caret and focus are not touched.
+     */
+    private String trySave(boolean withTitle) {
         Instant now = Instant.now();
-        String newTitle = title.getText();
-        if (LinkResolution.titleTaken(notes, current, newTitle)) {
-            prompts.warn(Messages.get("note.titleTaken", newTitle.strip()));
+        String newTitle = withTitle ? title.getText() : current.title();
+        String newContent = text.getMarkdown();
+        boolean titleChanged = !newTitle.equals(current.title());
+        if (!titleChanged && newContent.equals(current.content())) {
+            return null;
         }
-        if (repository.saved(current.id())) {
-            RenamePlan plan = RenamePlan.plan(notes, current, newTitle, now);
-            if (plan.links() > 0 && prompts.confirm(
-                    Messages.get("rename.confirm", plan.links(), plan.changed().size()))) {
-                filling = true;
+        try {
+            if (titleChanged) {
+                if (LinkResolution.titleTaken(notes, current, newTitle)) {
+                    prompts.warn(Messages.get("note.titleTaken", newTitle.strip()));
+                }
+                if (repository.saved(current.id())) {
+                    renameLinks(RenamePlan.plan(notes, current, newTitle, now));
+                }
+            }
+            Note n = current.withContent(newTitle, newContent, now);
+            repository.save(n);
+            linkIndex.update(n);
+            filling = true;
+            try {
+                int index = notes.indexOf(current);
+                if (index >= 0) {
+                    notes.remove(index);
+                }
+                notes.add(n);
+                FXCollections.sort(notes, Comparator.comparing(Note::modified).reversed());
+                noteList.getSelectionModel().select(n);
+            } finally {
+                filling = false;
+            }
+            current = n;
+            refreshBacklinks();
+            return null;
+        } catch (UncheckedIOException e) {
+            return e.getMessage();
+        }
+    }
+
+    private void renameLinks(RenamePlan plan) {
+        if (plan.links() > 0 && prompts.confirm(
+                Messages.get("rename.confirm", plan.links(), plan.changed().size()))) {
+            filling = true;
+            try {
                 for (Note g : plan.changed()) {
                     repository.save(g);
                     linkIndex.update(g);
                     notes.set(notes.indexOf(notes.stream()
                             .filter(x -> x.id().equals(g.id())).findFirst().orElseThrow()), g);
                 }
+            } finally {
                 filling = false;
             }
         }
-        Note n = current.withContent(newTitle, text.getMarkdown(), now);
-        repository.save(n);
-        linkIndex.update(n);
-        filling = true;
-        int index = notes.indexOf(current);
-        if (index >= 0) {
-            notes.remove(index);
-        }
-        notes.add(n);
-        FXCollections.sort(notes, Comparator.comparing(Note::modified).reversed());
-        noteList.getSelectionModel().select(n);
-        filling = false;
-        current = n;
-        refreshBacklinks();
-        return true;
     }
 
     static String ambiguousHint(String title, int hitCount) {
