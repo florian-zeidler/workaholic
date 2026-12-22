@@ -178,6 +178,11 @@ jobs:
             6. Nenne im Ergebnis-Kommentar, was du geändert und getestet hast, und
                verlinke den PR.
 
+            Release:
+            Verlangt die Anfrage ausdrücklich ein Release, gelten statt der Schritte 4 und 5
+            die Schritte aus docs/releasing.md, Abschnitt "Ablauf für Claude". Ändere dabei
+            keinen Code und leg keinen PR an. Ohne ausdrückliche Anfrage setzt du nie einen Tag.
+
             Regeln:
             - Arbeite nur auf dem Arbeitsbranch. Leg keinen weiteren Branch an.
             - Merge nie einen PR und pushe nie auf ${{ env.BASIS }}. Das Mergen macht Florian.
