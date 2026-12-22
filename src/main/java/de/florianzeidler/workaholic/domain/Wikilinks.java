@@ -5,60 +5,60 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Erkennt und ersetzt Wikilinks ({@code [[Titel]]}, {@code [[Titel|Anzeigetext]]}) im Markdown-Text.
- * Links in Code-Blöcken und Inline-Code zählen nicht.
+ * Detects and replaces wikilinks ({@code [[Title]]}, {@code [[Title|Label]]}) in Markdown text.
+ * Links in code blocks and inline code do not count.
  */
 public final class Wikilinks {
 
     /**
-     * Ein Link im Text.
+     * A link in the text.
      *
-     * @param start Index von {@code [[}
-     * @param ende Index hinter {@code ]]}
-     * @param ziel Titel des Ziels (getrimmt)
-     * @param anzeigeRoh Text hinter {@code |} unverändert, oder {@code null}
+     * @param start index of {@code [[}
+     * @param end index after {@code ]]}
+     * @param target title of the target (trimmed)
+     * @param rawLabel text after {@code |} unchanged, or {@code null}
      */
-    public record Link(int start, int ende, String ziel, String anzeigeRoh) {
+    public record Link(int start, int end, String target, String rawLabel) {
 
-        /** Angezeigter Text: der Anzeigetext, sonst der Titel. */
-        public String anzeige() {
-            return anzeigeRoh == null || anzeigeRoh.isBlank() ? ziel : anzeigeRoh.strip();
+        /** Displayed text: the label, otherwise the title. */
+        public String label() {
+            return rawLabel == null || rawLabel.isBlank() ? target : rawLabel.strip();
         }
     }
 
     private Wikilinks() {}
 
-    /** Vergleichsform eines Titels: Ränder gekürzt, Groß-/Kleinschreibung egal. */
-    public static String normalisiert(String titel) {
-        return titel.strip().toLowerCase(Locale.ROOT);
+    /** Comparison form of a title: edges trimmed, case ignored. */
+    public static String normalized(String title) {
+        return title.strip().toLowerCase(Locale.ROOT);
     }
 
-    /** Ob ein Titel in {@code [[…]]} stehen kann. */
-    public static boolean verlinkbar(String titel) {
-        String t = titel.strip();
+    /** Whether a title can appear inside {@code [[…]]}. */
+    public static boolean linkable(String title) {
+        String t = title.strip();
         return !t.isEmpty() && t.indexOf('[') < 0 && t.indexOf(']') < 0
                 && t.indexOf('|') < 0 && t.indexOf('\n') < 0 && t.indexOf('\r') < 0;
     }
 
-    public static List<Link> finden(String text) {
-        List<Link> ergebnis = new ArrayList<>();
-        boolean[] code = codeMaske(text);
+    public static List<Link> find(String text) {
+        List<Link> result = new ArrayList<>();
+        boolean[] code = codeMask(text);
         int i = 0;
         while (i < text.length() - 1) {
             if (text.charAt(i) == '[' && text.charAt(i + 1) == '[' && !code[i]) {
-                Link l = lesen(text, i, code);
+                Link l = parseAt(text, i, code);
                 if (l != null) {
-                    ergebnis.add(l);
-                    i = l.ende();
+                    result.add(l);
+                    i = l.end();
                     continue;
                 }
             }
             i++;
         }
-        return ergebnis;
+        return result;
     }
 
-    private static Link lesen(String text, int start, boolean[] code) {
+    private static Link parseAt(String text, int start, boolean[] code) {
         int j = start + 2;
         while (j < text.length()) {
             char c = text.charAt(j);
@@ -73,81 +73,81 @@ public final class Wikilinks {
         if (j + 1 >= text.length() || text.charAt(j + 1) != ']') {
             return null;
         }
-        String inhalt = text.substring(start + 2, j);
-        int bar = inhalt.indexOf('|');
-        String ziel = (bar < 0 ? inhalt : inhalt.substring(0, bar)).strip();
-        if (ziel.isEmpty()) {
+        String inner = text.substring(start + 2, j);
+        int bar = inner.indexOf('|');
+        String target = (bar < 0 ? inner : inner.substring(0, bar)).strip();
+        if (target.isEmpty()) {
             return null;
         }
-        return new Link(start, j + 2, ziel, bar < 0 ? null : inhalt.substring(bar + 1));
+        return new Link(start, j + 2, target, bar < 0 ? null : inner.substring(bar + 1));
     }
 
-    /** Ersetzt alle Links auf {@code alt} durch Links auf {@code neu}; Anzeigetexte bleiben erhalten. */
-    public static String umbenennen(String text, String alt, String neu) {
-        if (!verlinkbar(neu)) {
+    /** Replaces all links to {@code oldTitle} with links to {@code newTitle}; labels are kept. */
+    public static String rename(String text, String oldTitle, String newTitle) {
+        if (!linkable(newTitle)) {
             return text;
         }
-        String gesucht = normalisiert(alt);
+        String wanted = normalized(oldTitle);
         StringBuilder sb = new StringBuilder();
         int pos = 0;
-        for (Link l : finden(text)) {
-            if (normalisiert(l.ziel()).equals(gesucht)) {
+        for (Link l : find(text)) {
+            if (normalized(l.target()).equals(wanted)) {
                 sb.append(text, pos, l.start());
-                sb.append("[[").append(neu.strip());
-                if (l.anzeigeRoh() != null) {
-                    sb.append('|').append(l.anzeigeRoh());
+                sb.append("[[").append(newTitle.strip());
+                if (l.rawLabel() != null) {
+                    sb.append('|').append(l.rawLabel());
                 }
                 sb.append("]]");
-                pos = l.ende();
+                pos = l.end();
             }
         }
         sb.append(text, pos, text.length());
         return sb.toString();
     }
 
-    /** Anzahl der Links auf {@code titel}. */
-    public static int zaehlen(String text, String titel) {
-        String gesucht = normalisiert(titel);
-        return (int) finden(text).stream().filter(l -> normalisiert(l.ziel()).equals(gesucht)).count();
+    /** Number of links to {@code title}. */
+    public static int count(String text, String title) {
+        String wanted = normalized(title);
+        return (int) find(text).stream().filter(l -> normalized(l.target()).equals(wanted)).count();
     }
 
-    /** Markiert Zeichen in Code-Blöcken (``` / ~~~) und Inline-Code. */
-    private static boolean[] codeMaske(String text) {
-        boolean[] maske = new boolean[text.length()];
-        // 1. Zaeune
-        char zaun = 0;
-        int zaunLaenge = 0;
-        int zeile = 0;
-        while (zeile < text.length()) {
-            int ende = text.indexOf('\n', zeile);
-            int zeilenEnde = ende < 0 ? text.length() : ende;
-            String z = text.substring(zeile, zeilenEnde);
+    /** Marks characters in code blocks (``` / ~~~) and inline code. */
+    private static boolean[] codeMask(String text) {
+        boolean[] mask = new boolean[text.length()];
+        // 1. Fences
+        char fence = 0;
+        int fenceLength = 0;
+        int lineStart = 0;
+        while (lineStart < text.length()) {
+            int end = text.indexOf('\n', lineStart);
+            int lineEnd = end < 0 ? text.length() : end;
+            String z = text.substring(lineStart, lineEnd);
             String s = z.stripLeading();
-            boolean einzug = z.length() - s.length() <= 3;
-            boolean markiere = zaun != 0;
-            if (einzug && !s.isEmpty() && (s.charAt(0) == '`' || s.charAt(0) == '~')) {
+            boolean indent = z.length() - s.length() <= 3;
+            boolean mark = fence != 0;
+            if (indent && !s.isEmpty() && (s.charAt(0) == '`' || s.charAt(0) == '~')) {
                 char c = s.charAt(0);
                 int n = 0;
                 while (n < s.length() && s.charAt(n) == c) {
                     n++;
                 }
-                if (zaun == 0 && n >= 3) {
-                    zaun = c;
-                    zaunLaenge = n;
-                    markiere = true;
-                } else if (zaun == c && n >= zaunLaenge && s.substring(n).isBlank()) {
-                    zaun = 0;
+                if (fence == 0 && n >= 3) {
+                    fence = c;
+                    fenceLength = n;
+                    mark = true;
+                } else if (fence == c && n >= fenceLength && s.substring(n).isBlank()) {
+                    fence = 0;
                 }
             }
-            if (markiere) {
-                java.util.Arrays.fill(maske, zeile, Math.min(zeilenEnde + 1, text.length()), true);
+            if (mark) {
+                java.util.Arrays.fill(mask, lineStart, Math.min(lineEnd + 1, text.length()), true);
             }
-            zeile = zeilenEnde + 1;
+            lineStart = lineEnd + 1;
         }
-        // 2. Inline-Code ausserhalb der Zaeune, nicht ueber Leerzeilen hinweg
+        // 2. Inline code outside the fences, not across blank lines
         int i = 0;
         while (i < text.length()) {
-            if (text.charAt(i) != '`' || maske[i]) {
+            if (text.charAt(i) != '`' || mask[i]) {
                 i++;
                 continue;
             }
@@ -155,20 +155,20 @@ public final class Wikilinks {
             while (i + n < text.length() && text.charAt(i + n) == '`') {
                 n++;
             }
-            int absatzEnde = text.indexOf("\n\n", i);
-            if (absatzEnde < 0) {
-                absatzEnde = text.length();
+            int paragraphEnd = text.indexOf("\n\n", i);
+            if (paragraphEnd < 0) {
+                paragraphEnd = text.length();
             }
             int j = i + n;
-            int schluss = -1;
-            while (j < absatzEnde) {
+            int closing = -1;
+            while (j < paragraphEnd) {
                 if (text.charAt(j) == '`') {
                     int m = 0;
                     while (j + m < text.length() && text.charAt(j + m) == '`') {
                         m++;
                     }
                     if (m == n) {
-                        schluss = j + m;
+                        closing = j + m;
                         break;
                     }
                     j += m;
@@ -176,13 +176,13 @@ public final class Wikilinks {
                     j++;
                 }
             }
-            if (schluss < 0) {
+            if (closing < 0) {
                 i += n;
             } else {
-                java.util.Arrays.fill(maske, i, schluss, true);
-                i = schluss;
+                java.util.Arrays.fill(mask, i, closing, true);
+                i = closing;
             }
         }
-        return maske;
+        return mask;
     }
 }

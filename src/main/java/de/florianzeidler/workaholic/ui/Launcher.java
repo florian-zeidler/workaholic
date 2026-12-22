@@ -1,8 +1,8 @@
 package de.florianzeidler.workaholic.ui;
 
 /**
- * Einstiegspunkt fuer das ausfuehrbare JAR. Die Klasse erbt bewusst nicht von
- * {@code Application}, sonst startet JavaFX auf dem Klassenpfad nicht.
+ * Entry point for the executable JAR. The class deliberately does not extend
+ * {@code Application}, otherwise JavaFX does not start on the class path.
  */
 public final class Launcher {
 

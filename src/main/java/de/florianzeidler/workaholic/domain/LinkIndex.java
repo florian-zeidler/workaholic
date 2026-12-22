@@ -12,136 +12,135 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Link-Index im Speicher: welche Notiz verlinkt per Wikilink auf welchen Titel (Quelle → Ziele,
- * Ziel → Quellen). Wird je Notiz aktualisiert, ohne die übrigen neu zu lesen. Links sind über den
- * Titel gespeichert und werden erst bei der Abfrage aufgelöst, daher wirkt sich Umbenennen sofort aus.
+ * In-memory link index: which note links to which title via wikilink (source → targets,
+ * target → sources). Updated per note without re-reading the others. Links are stored by
+ * title and only resolved at query time, so renaming takes effect immediately.
  */
 public final class LinkIndex {
 
-    /** Maximale Länge einer Kontextzeile. */
-    public static final int MAX_ZEILE = 120;
+    /** Maximum length of a context line. */
+    public static final int MAX_LINE_LENGTH = 120;
 
-    private record Treffer(String ziel, int zeilenStart, String zeile) {}
+    private record Hit(String target, int lineStart, String line) {}
 
-    private final Map<UUID, Notiz> notizen = new HashMap<>();
-    private final Map<UUID, List<Treffer>> ausgehend = new HashMap<>();
-    private final Map<String, Set<UUID>> eingehend = new HashMap<>();
+    private final Map<UUID, Note> notes = new HashMap<>();
+    private final Map<UUID, List<Hit>> outgoing = new HashMap<>();
+    private final Map<String, Set<UUID>> incoming = new HashMap<>();
 
-    public static LinkIndex aufbauen(Collection<Notiz> alle) {
+    public static LinkIndex build(Collection<Note> all) {
         LinkIndex index = new LinkIndex();
-        alle.forEach(index::aktualisieren);
+        all.forEach(index::update);
         return index;
     }
 
-    /** Nimmt eine neue Notiz auf oder ersetzt die bisherige mit derselben ID. */
-    public void aktualisieren(Notiz n) {
-        entfernen(n.id());
-        notizen.put(n.id(), n);
-        List<Treffer> treffer = treffer(n.inhalt());
-        if (treffer.isEmpty()) {
+    /** Adds a new note or replaces the existing one with the same ID. */
+    public void update(Note n) {
+        remove(n.id());
+        notes.put(n.id(), n);
+        List<Hit> hits = hits(n.content());
+        if (hits.isEmpty()) {
             return;
         }
-        ausgehend.put(n.id(), treffer);
-        for (Treffer t : treffer) {
-            eingehend.computeIfAbsent(t.ziel(), k -> new HashSet<>()).add(n.id());
+        outgoing.put(n.id(), hits);
+        for (Hit t : hits) {
+            incoming.computeIfAbsent(t.target(), k -> new HashSet<>()).add(n.id());
         }
     }
 
-    public void entfernen(UUID id) {
-        notizen.remove(id);
-        List<Treffer> alt = ausgehend.remove(id);
-        if (alt == null) {
+    public void remove(UUID id) {
+        notes.remove(id);
+        List<Hit> old = outgoing.remove(id);
+        if (old == null) {
             return;
         }
-        for (Treffer t : alt) {
-            Set<UUID> quellen = eingehend.get(t.ziel());
-            if (quellen != null) {
-                quellen.remove(id);
-                if (quellen.isEmpty()) {
-                    eingehend.remove(t.ziel());
+        for (Hit t : old) {
+            Set<UUID> sources = incoming.get(t.target());
+            if (sources != null) {
+                sources.remove(id);
+                if (sources.isEmpty()) {
+                    incoming.remove(t.target());
                 }
             }
         }
     }
 
     /**
-     * Notizen, die auf {@code ziel} verlinken, nach Titel sortiert. Ein Link zählt, wenn sein Titel
-     * zu {@code ziel} aufgelöst wird (bei gleichen Titeln: die zuletzt geänderte Notiz). Selbstverweise
-     * entfallen.
+     * Notes that link to {@code target}, sorted by title. A link counts if its title resolves to
+     * {@code target} (for equal titles: the most recently modified note). Self-links are omitted.
      */
-    public List<Rueckverweis> rueckverweise(Notiz ziel) {
-        String titel = Wikilinks.normalisiert(ziel.titel());
-        Set<UUID> quellen = eingehend.get(titel);
-        if (titel.isEmpty() || quellen == null || !aufgeloestZu(ziel, titel)) {
+    public List<Backlink> backlinks(Note target) {
+        String title = Wikilinks.normalized(target.title());
+        Set<UUID> sources = incoming.get(title);
+        if (title.isEmpty() || sources == null || !resolvesTo(target, title)) {
             return List.of();
         }
-        List<Rueckverweis> ergebnis = new ArrayList<>();
-        for (UUID id : quellen) {
-            if (id.equals(ziel.id())) {
+        List<Backlink> result = new ArrayList<>();
+        for (UUID id : sources) {
+            if (id.equals(target.id())) {
                 continue;
             }
-            List<String> zeilen = new ArrayList<>();
-            int letzte = -1;
-            for (Treffer t : ausgehend.get(id)) {
-                if (t.ziel().equals(titel) && t.zeilenStart() != letzte) {
-                    zeilen.add(t.zeile());
-                    letzte = t.zeilenStart();
+            List<String> lines = new ArrayList<>();
+            int last = -1;
+            for (Hit t : outgoing.get(id)) {
+                if (t.target().equals(title) && t.lineStart() != last) {
+                    lines.add(t.line());
+                    last = t.lineStart();
                 }
             }
-            ergebnis.add(new Rueckverweis(notizen.get(id), zeilen));
+            result.add(new Backlink(notes.get(id), lines));
         }
-        ergebnis.sort(Comparator.comparing((Rueckverweis r) -> r.quelle().titel().toLowerCase())
-                .thenComparing(r -> r.quelle().id()));
-        return ergebnis;
+        result.sort(Comparator.comparing((Backlink r) -> r.source().title().toLowerCase())
+                .thenComparing(r -> r.source().id()));
+        return result;
     }
 
-    private boolean aufgeloestZu(Notiz ziel, String titel) {
-        Notiz gewinner = null;
-        for (Notiz n : notizen.values()) {
-            if (Wikilinks.normalisiert(n.titel()).equals(titel)
-                    && (gewinner == null || n.geaendert().isAfter(gewinner.geaendert()))) {
-                gewinner = n;
+    private boolean resolvesTo(Note target, String title) {
+        Note winner = null;
+        for (Note n : notes.values()) {
+            if (Wikilinks.normalized(n.title()).equals(title)
+                    && (winner == null || n.modified().isAfter(winner.modified()))) {
+                winner = n;
             }
         }
-        return gewinner != null && gewinner.id().equals(ziel.id());
+        return winner != null && winner.id().equals(target.id());
     }
 
-    private static List<Treffer> treffer(String text) {
-        List<Treffer> ergebnis = new ArrayList<>();
-        Set<String> gesehen = new LinkedHashSet<>();
-        for (Wikilinks.Link l : Wikilinks.finden(text)) {
-            int von = text.lastIndexOf('\n', l.start() - 1) + 1;
-            int bis = text.indexOf('\n', l.start());
-            if (bis < 0) {
-                bis = text.length();
+    private static List<Hit> hits(String text) {
+        List<Hit> result = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        for (Wikilinks.Link l : Wikilinks.find(text)) {
+            int from = text.lastIndexOf('\n', l.start() - 1) + 1;
+            int to = text.indexOf('\n', l.start());
+            if (to < 0) {
+                to = text.length();
             }
-            String zeile = text.substring(von, bis);
-            if (zeile.endsWith("\r")) {
-                zeile = zeile.substring(0, zeile.length() - 1);
+            String line = text.substring(from, to);
+            if (line.endsWith("\r")) {
+                line = line.substring(0, line.length() - 1);
             }
-            // Je Ziel und Zeile nur ein Eintrag, auch bei mehreren Links in einer Zeile.
-            String ziel = Wikilinks.normalisiert(l.ziel());
-            if (gesehen.add(ziel + "\u0000" + von)) {
-                ergebnis.add(new Treffer(ziel, von, kuerzen(zeile, l.start() - von)));
+            // One entry per target and line, even with several links in one line.
+            String target = Wikilinks.normalized(l.target());
+            if (seen.add(target + "\u0000" + from)) {
+                result.add(new Hit(target, from, shorten(line, l.start() - from)));
             }
         }
-        return ergebnis;
+        return result;
     }
 
-    /** Kürzt eine Zeile auf {@link #MAX_ZEILE} Zeichen und hält dabei die Stelle des Links sichtbar. */
-    static String kuerzen(String zeile, int linkStart) {
-        String s = zeile.strip();
-        int abzug = zeile.length() - zeile.stripLeading().length();
-        if (s.length() <= MAX_ZEILE) {
+    /** Shortens a line to {@link #MAX_LINE_LENGTH} characters, keeping the position of the link visible. */
+    static String shorten(String line, int linkStart) {
+        String s = line.strip();
+        int leadingBlanks = line.length() - line.stripLeading().length();
+        if (s.length() <= MAX_LINE_LENGTH) {
             return s;
         }
-        int pos = Math.max(0, linkStart - abzug);
-        if (pos + 2 < MAX_ZEILE - 1) {
-            return s.substring(0, MAX_ZEILE - 1) + "…";
+        int pos = Math.max(0, linkStart - leadingBlanks);
+        if (pos + 2 < MAX_LINE_LENGTH - 1) {
+            return s.substring(0, MAX_LINE_LENGTH - 1) + "…";
         }
-        int von = Math.min(pos - 20, s.length() - (MAX_ZEILE - 1));
-        von = Math.max(von, 1);
-        int bis = Math.min(s.length(), von + MAX_ZEILE - 2);
-        return "…" + s.substring(von, bis) + (bis < s.length() ? "…" : "");
+        int from = Math.min(pos - 20, s.length() - (MAX_LINE_LENGTH - 1));
+        from = Math.max(from, 1);
+        int to = Math.min(s.length(), from + MAX_LINE_LENGTH - 2);
+        return "…" + s.substring(from, to) + (to < s.length() ? "…" : "");
     }
 }

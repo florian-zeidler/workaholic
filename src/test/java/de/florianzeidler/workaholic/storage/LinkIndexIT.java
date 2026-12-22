@@ -3,7 +3,7 @@ package de.florianzeidler.workaholic.storage;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.florianzeidler.workaholic.domain.LinkIndex;
-import de.florianzeidler.workaholic.domain.Notiz;
+import de.florianzeidler.workaholic.domain.Note;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -16,47 +16,47 @@ class LinkIndexIT {
     private static final Instant T0 = Instant.parse("2026-01-01T00:00:00Z");
 
     @TempDir
-    Path daten;
+    Path data;
 
-    private Notiz anlegen(NotizRepository repo, String titel, String inhalt) {
-        Notiz n = Notiz.neu(T0).mitInhalt(titel, inhalt, T0);
-        repo.speichern(n);
+    private Note createNote(NoteRepository repo, String title, String content) {
+        Note n = Note.create(T0).withContent(title, content, T0);
+        repo.save(n);
         return n;
     }
 
     @Test
-    void inkrementellAktualisierterIndexGleichtFrischAufgebautem() {
-        NotizRepository repo = new NotizRepository(daten);
-        Notiz a = anlegen(repo, "A", "Text");
-        Notiz b = anlegen(repo, "B", "[[A]]");
-        Notiz c = anlegen(repo, "C", "[[A|a]] und [[B]]");
-        LinkIndex index = LinkIndex.aufbauen(repo.laden());
-        assertThat(index.rueckverweise(a)).hasSize(2);
+    void incrementallyUpdatedIndexEqualsFreshlyBuiltOne() {
+        NoteRepository repo = new NoteRepository(data);
+        Note a = createNote(repo, "A", "Text");
+        Note b = createNote(repo, "B", "[[A]]");
+        Note c = createNote(repo, "C", "[[A|a]] und [[B]]");
+        LinkIndex index = LinkIndex.build(repo.load());
+        assertThat(index.backlinks(a)).hasSize(2);
 
-        Notiz c2 = c.mitInhalt("C", "kein Link mehr\nnur [[B]]", T0.plusSeconds(5));
-        repo.speichern(c2);
-        index.aktualisieren(c2);
+        Note c2 = c.withContent("C", "kein Link mehr\nnur [[B]]", T0.plusSeconds(5));
+        repo.save(c2);
+        index.update(c2);
 
-        LinkIndex frisch = LinkIndex.aufbauen(new NotizRepository(daten).laden());
-        for (Notiz n : List.of(a, b, c2)) {
-            assertThat(index.rueckverweise(n)).as(n.titel()).isEqualTo(frisch.rueckverweise(n));
+        LinkIndex fresh = LinkIndex.build(new NoteRepository(data).load());
+        for (Note n : List.of(a, b, c2)) {
+            assertThat(index.backlinks(n)).as(n.title()).isEqualTo(fresh.backlinks(n));
         }
-        assertThat(index.rueckverweise(a)).hasSize(1);
+        assertThat(index.backlinks(a)).hasSize(1);
     }
 
     @Test
-    void aufbauMitTausendNotizenIstSchnell() {
-        NotizRepository repo = new NotizRepository(daten);
+    void buildWithThousandNotesIsFast() {
+        NoteRepository repo = new NoteRepository(data);
         for (int i = 0; i < 1000; i++) {
-            anlegen(repo, "Notiz " + i, "Text\nSiehe [[Notiz " + ((i + 1) % 1000) + "]] und [[Notiz 0]].");
+            createNote(repo, "Notiz " + i, "Text\nSiehe [[Notiz " + ((i + 1) % 1000) + "]] und [[Notiz 0]].");
         }
         long start = System.nanoTime();
-        LinkIndex index = LinkIndex.aufbauen(new NotizRepository(daten).laden());
-        Duration dauer = Duration.ofNanos(System.nanoTime() - start);
-        System.out.println("Laden und Index fuer 1000 Notizen: " + dauer.toMillis() + " ms");
-        Notiz null0 = new NotizRepository(daten).laden().stream()
-                .filter(n -> n.titel().equals("Notiz 0")).findFirst().orElseThrow();
-        assertThat(index.rueckverweise(null0)).hasSize(999);
-        assertThat(dauer).isLessThan(Duration.ofSeconds(5));
+        LinkIndex index = LinkIndex.build(new NoteRepository(data).load());
+        Duration duration = Duration.ofNanos(System.nanoTime() - start);
+        System.out.println("Laden und Index fuer 1000 Notizen: " + duration.toMillis() + " ms");
+        Note zero = new NoteRepository(data).load().stream()
+                .filter(n -> n.title().equals("Notiz 0")).findFirst().orElseThrow();
+        assertThat(index.backlinks(zero)).hasSize(999);
+        assertThat(duration).isLessThan(Duration.ofSeconds(5));
     }
 }

@@ -1,11 +1,11 @@
 package de.florianzeidler.workaholic.ui;
 
-import de.florianzeidler.workaholic.domain.Aufloesung;
-import de.florianzeidler.workaholic.domain.MarkdownZeilen;
-import de.florianzeidler.workaholic.domain.MarkdownZeilen.Stil;
-import de.florianzeidler.workaholic.domain.MarkdownZeilen.ZeilenArt;
+import de.florianzeidler.workaholic.domain.LinkResolution;
+import de.florianzeidler.workaholic.domain.MarkdownLines;
+import de.florianzeidler.workaholic.domain.MarkdownLines.Style;
+import de.florianzeidler.workaholic.domain.MarkdownLines.LineKind;
 import de.florianzeidler.workaholic.domain.Wikilinks;
-import de.florianzeidler.workaholic.domain.ZeilenAnzeige;
+import de.florianzeidler.workaholic.domain.LineDisplay;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -30,144 +30,144 @@ import org.fxmisc.richtext.model.TwoDimensional.Bias;
 
 
 /**
- * Editor mit Live-Vorschau: Markdown wird formatiert angezeigt, nur die Zeile der Schreibmarke
- * (bei Auswahl alle Zeilen der Auswahl, in Code-Blöcken der ganze Block) zeigt den rohen Text.
+ * Editor with live preview: Markdown is shown formatted, only the line of the caret
+ * (with a selection all selected lines, in code blocks the whole block) shows the raw text.
  *
- * <p>Der Markdown-Text liegt zeilenweise im Modell ({@link #getMarkdown()}). Die Fläche zeigt für
- * formatierte Zeilen einen daraus abgeleiteten Anzeigetext ohne Markierungen. Bearbeitet werden
- * kann nur, wo die Zeile roh ist; die Anzeige verändert den Inhalt nie.
+ * <p>The Markdown text is held line by line in the model ({@link #getMarkdown()}). For formatted
+ * lines the area shows a display text derived from it, without markup. Editing is only possible
+ * where the line is raw; the display never changes the content.
  */
 public final class MarkdownEditor extends StyleClassedTextArea {
 
-    private static final int MAX_SCHNAPPSCHUESSE = 100;
-    private static final long ZUSAMMENFASSEN_MS = 1000;
+    private static final int MAX_SNAPSHOTS = 100;
+    private static final long MERGE_WINDOW_MS = 1000;
 
-    private record Schnappschuss(String markdown, int zeile, int spalte) {}
+    private record Snapshot(String markdown, int line, int column) {}
 
-    private List<String> quelle = new ArrayList<>(List.of(""));
-    private List<ZeilenArt> artStil = new ArrayList<>(Collections.singletonList(null));
-    private ZeilenArt[] arten = {ZeilenArt.NORMAL};
-    private final TreeSet<Integer> schmutzig = new TreeSet<>();
-    private int rohVon;
-    private int rohBis;
-    private int zusatz = -1;
-    private boolean intern;
-    private boolean geplant;
+    private List<String> source = new ArrayList<>(List.of(""));
+    private List<LineKind> styledKinds = new ArrayList<>(Collections.singletonList(null));
+    private LineKind[] kinds = {LineKind.NORMAL};
+    private final TreeSet<Integer> dirty = new TreeSet<>();
+    private int rawFrom;
+    private int rawTo;
+    private int extraLine = -1;
+    private boolean internal;
+    private boolean scheduled;
     private Consumer<String> linkHandler = t -> {};
-    private Function<String, Aufloesung> aufloeser = t -> new Aufloesung(null, 1);
+    private Function<String, LinkResolution> resolver = t -> new LinkResolution(null, 1);
 
-    private final Deque<Schnappschuss> rueckgaengig = new ArrayDeque<>();
-    private final Deque<Schnappschuss> wiederholen = new ArrayDeque<>();
-    private long letzterSchnappschuss;
+    private final Deque<Snapshot> undoStack = new ArrayDeque<>();
+    private final Deque<Snapshot> redoStack = new ArrayDeque<>();
+    private long lastSnapshot;
 
     public MarkdownEditor() {
         getStylesheets().add(MarkdownEditor.class.getResource("markdown-editor.css").toExternalForm());
         setWrapText(true);
-        // Eigener Verlauf: der eingebaute würde die Umschaltung roh/formatiert mit zurücknehmen.
+        // Own history: the built-in one would also undo the switch between raw and formatted.
         setUndoManager(UndoUtils.noOpUndoManager());
-        plainTextChanges().subscribe(this::beiAenderung);
-        caretPositionProperty().addListener((o, a, b) -> planen());
-        anchorProperty().addListener((o, a, b) -> planen());
-        addEventFilter(MouseEvent.MOUSE_PRESSED, this::beiMaus);
-        addEventFilter(KeyEvent.KEY_PRESSED, this::beiTaste);
+        plainTextChanges().subscribe(this::onChange);
+        caretPositionProperty().addListener((o, a, b) -> scheduleSync());
+        anchorProperty().addListener((o, a, b) -> scheduleSync());
+        addEventFilter(MouseEvent.MOUSE_PRESSED, this::onMouse);
+        addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
         setMarkdown("");
     }
 
     // ---------------------------------------------------------------- API
 
-    /** Der unveränderte Markdown-Text. */
+    /** The unchanged Markdown text. */
     public String getMarkdown() {
-        return String.join("\n", quelle);
+        return String.join("\n", source);
     }
 
-    /** Ersetzt den Inhalt; die Schreibmarke steht danach am Anfang. */
+    /** Replaces the content; the caret is at the start afterwards. */
     public void setMarkdown(String text) {
-        rueckgaengig.clear();
-        wiederholen.clear();
-        laden(text);
+        undoStack.clear();
+        redoStack.clear();
+        load(text);
     }
 
-    /** Wird mit dem Titel aufgerufen, wenn ein formatierter Wikilink angeklickt wird. */
+    /** Called with the title when a formatted wikilink is clicked. */
     public void setLinkHandler(Consumer<String> handler) {
         this.linkHandler = handler;
     }
 
-    /** Löst Wikilink-Ziele für die Einfärbung (fehlend/mehrdeutig) auf. */
-    public void setAufloeser(Function<String, Aufloesung> aufloeser) {
-        this.aufloeser = aufloeser;
-        neuStilen();
+    /** Resolves wikilink targets for coloring (missing/ambiguous). */
+    public void setResolver(Function<String, LinkResolution> resolver) {
+        this.resolver = resolver;
+        restyle();
     }
 
-    /** Zeichnet alle Zeilen neu, z. B. wenn sich Notizen geändert haben. */
-    public void neuStilen() {
-        for (int i = 0; i < artStil.size(); i++) {
-            artStil.set(i, null);
+    /** Redraws all lines, e.g. when notes have changed. */
+    public void restyle() {
+        for (int i = 0; i < styledKinds.size(); i++) {
+            styledKinds.set(i, null);
         }
-        abgleichen();
+        reconcile();
     }
 
-    /** Ob die Zeile gerade roh angezeigt wird. */
-    public boolean istRoh(int zeile) {
-        return zeile >= rohVon && zeile <= rohBis;
+    /** Whether the line is currently shown raw. */
+    public boolean isRaw(int line) {
+        return line >= rawFrom && line <= rawTo;
     }
 
-    /** Angezeigter Text der Zeile (roh oder formatiert). */
-    public String anzeigeText(int zeile) {
-        return getParagraph(zeile).getText();
+    /** Displayed text of the line (raw or formatted). */
+    public String displayText(int line) {
+        return getParagraph(line).getText();
     }
 
-    // ---------------------------------------------------------------- Laden
+    // ---------------------------------------------------------------- Loading
 
-    private void laden(String text) {
-        intern = true;
+    private void load(String text) {
+        internal = true;
         try {
-            quelle = MarkdownZeilen.zeilen(text);
-            artStil = new ArrayList<>(Collections.nCopies(quelle.size(), (ZeilenArt) null));
-            arten = MarkdownZeilen.arten(quelle);
-            replaceText(0, getLength(), String.join("\n", quelle));
+            source = MarkdownLines.lines(text);
+            styledKinds = new ArrayList<>(Collections.nCopies(source.size(), (LineKind) null));
+            kinds = MarkdownLines.kinds(source);
+            replaceText(0, getLength(), String.join("\n", source));
             moveTo(0);
-            rohVon = 0;
-            rohBis = quelle.size() - 1;
-            schmutzig.clear();
+            rawFrom = 0;
+            rawTo = source.size() - 1;
+            dirty.clear();
         } finally {
-            intern = false;
+            internal = false;
         }
-        abgleichen();
+        reconcile();
     }
 
-    // ---------------------------------------------------------------- Änderungen
+    // ---------------------------------------------------------------- Changes
 
-    private void beiAenderung(org.fxmisc.richtext.model.PlainTextChange ch) {
-        if (intern) {
+    private void onChange(org.fxmisc.richtext.model.PlainTextChange ch) {
+        if (internal) {
             return;
         }
         int pos = ch.getPosition();
-        int entfernt = zaehlen(ch.getRemoved());
-        int delta = zaehlen(ch.getInserted()) - entfernt;
+        int removed = countNewlines(ch.getRemoved());
+        int delta = countNewlines(ch.getInserted()) - removed;
         int start = offsetToPosition(pos, Bias.Forward).getMajor();
-        if (start < rohVon || start + entfernt > rohBis) {
-            // Sollte nicht vorkommen: Änderung außerhalb der rohen Zeilen verwerfen.
-            Platform.runLater(() -> laden(getMarkdown()));
+        if (start < rawFrom || start + removed > rawTo) {
+            // Should not happen: discard a change outside the raw lines.
+            Platform.runLater(() -> load(getMarkdown()));
             return;
         }
-        schnappschussMerken(ch, start, pos);
-        int neuBis = rohBis + delta;
-        List<String> neu = new ArrayList<>();
-        for (int i = rohVon; i <= neuBis; i++) {
-            neu.add(getParagraph(i).getText());
+        recordSnapshot(ch, start, pos);
+        int newTo = rawTo + delta;
+        List<String> fresh = new ArrayList<>();
+        for (int i = rawFrom; i <= newTo; i++) {
+            fresh.add(getParagraph(i).getText());
         }
-        quelle.subList(rohVon, rohBis + 1).clear();
-        quelle.addAll(rohVon, neu);
-        artStil.subList(rohVon, rohBis + 1).clear();
-        artStil.addAll(rohVon, Collections.nCopies(neu.size(), (ZeilenArt) null));
-        for (int i = rohVon; i <= neuBis; i++) {
-            schmutzig.add(i);
+        source.subList(rawFrom, rawTo + 1).clear();
+        source.addAll(rawFrom, fresh);
+        styledKinds.subList(rawFrom, rawTo + 1).clear();
+        styledKinds.addAll(rawFrom, Collections.nCopies(fresh.size(), (LineKind) null));
+        for (int i = rawFrom; i <= newTo; i++) {
+            dirty.add(i);
         }
-        rohBis = neuBis;
-        planen();
+        rawTo = newTo;
+        scheduleSync();
     }
 
-    private static int zaehlen(String s) {
+    private static int countNewlines(String s) {
         int n = 0;
         for (int i = 0; i < s.length(); i++) {
             if (s.charAt(i) == '\n') {
@@ -177,118 +177,118 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         return n;
     }
 
-    private void schnappschussMerken(org.fxmisc.richtext.model.PlainTextChange ch, int zeile, int pos) {
-        long jetzt = System.currentTimeMillis();
-        boolean neueZeile = ch.getInserted().indexOf('\n') >= 0 || ch.getRemoved().indexOf('\n') >= 0;
-        wiederholen.clear();
-        if (rueckgaengig.isEmpty() || neueZeile || jetzt - letzterSchnappschuss > ZUSAMMENFASSEN_MS) {
-            int spalte = pos - position(zeile, 0).toOffset();
-            rueckgaengig.push(new Schnappschuss(getMarkdown(), zeile, spalte));
-            while (rueckgaengig.size() > MAX_SCHNAPPSCHUESSE) {
-                rueckgaengig.removeLast();
+    private void recordSnapshot(org.fxmisc.richtext.model.PlainTextChange ch, int line, int pos) {
+        long now = System.currentTimeMillis();
+        boolean newLine = ch.getInserted().indexOf('\n') >= 0 || ch.getRemoved().indexOf('\n') >= 0;
+        redoStack.clear();
+        if (undoStack.isEmpty() || newLine || now - lastSnapshot > MERGE_WINDOW_MS) {
+            int column = pos - position(line, 0).toOffset();
+            undoStack.push(new Snapshot(getMarkdown(), line, column));
+            while (undoStack.size() > MAX_SNAPSHOTS) {
+                undoStack.removeLast();
             }
         }
-        letzterSchnappschuss = jetzt;
+        lastSnapshot = now;
     }
 
-    private void zuruecksetzen(Deque<Schnappschuss> von, Deque<Schnappschuss> nach) {
-        if (von.isEmpty()) {
+    private void restore(Deque<Snapshot> from, Deque<Snapshot> to) {
+        if (from.isEmpty()) {
             return;
         }
-        abgleichen();
-        int zeile = getCurrentParagraph();
-        Schnappschuss jetzt = new Schnappschuss(getMarkdown(), zeile, getCaretColumn());
-        Schnappschuss s = von.pop();
-        nach.push(jetzt);
-        laden(s.markdown());
-        int z = Math.min(s.zeile(), quelle.size() - 1);
-        moveTo(z, Math.min(s.spalte(), quelle.get(z).length()));
-        abgleichen();
+        reconcile();
+        int line = getCurrentParagraph();
+        Snapshot now = new Snapshot(getMarkdown(), line, getCaretColumn());
+        Snapshot s = from.pop();
+        to.push(now);
+        load(s.markdown());
+        int z = Math.min(s.line(), source.size() - 1);
+        moveTo(z, Math.min(s.column(), source.get(z).length()));
+        reconcile();
     }
 
-    // ---------------------------------------------------------------- Abgleich Anzeige <-> Modell
+    // ---------------------------------------------------------------- Reconciling display <-> model
 
-    private void planen() {
-        if (intern || geplant) {
+    private void scheduleSync() {
+        if (internal || scheduled) {
             return;
         }
-        geplant = true;
-        Platform.runLater(this::abgleichen);
+        scheduled = true;
+        Platform.runLater(this::reconcile);
     }
 
-    private ZeilenAnzeige darstellen(int i, boolean roh) {
-        String z = quelle.get(i);
-        var bereiche = MarkdownZeilen.zerlegen(z, arten[i]);
-        return roh ? ZeilenAnzeige.roh(z, bereiche) : ZeilenAnzeige.von(z, bereiche);
+    private LineDisplay render(int i, boolean raw) {
+        String z = source.get(i);
+        var segments = MarkdownLines.split(z, kinds[i]);
+        return raw ? LineDisplay.raw(z, segments) : LineDisplay.from(z, segments);
     }
 
-    /** Bringt die Anzeige in Einklang mit Schreibmarke, Auswahl und Modell. */
-    void abgleichen() {
-        geplant = false;
-        if (intern || getParagraphs().size() != quelle.size()) {
+    /** Brings the display in line with caret, selection and model. */
+    void reconcile() {
+        scheduled = false;
+        if (internal || getParagraphs().size() != source.size()) {
             return;
         }
-        intern = true;
+        internal = true;
         try {
-            arten = MarkdownZeilen.arten(quelle);
-            int n = quelle.size();
-            int ap = offsetToPosition(getAnchor(), Bias.Forward).getMajor();
-            int acol = offsetToPosition(getAnchor(), Bias.Forward).getMinor();
-            int cp = getCurrentParagraph();
-            int ccol = getCaretColumn();
-            int von = Math.min(ap, cp);
-            int bis = Math.max(ap, cp);
-            if (zusatz >= 0) {
-                von = Math.min(von, zusatz);
-                bis = Math.max(bis, zusatz);
+            kinds = MarkdownLines.kinds(source);
+            int n = source.size();
+            int anchorPara = offsetToPosition(getAnchor(), Bias.Forward).getMajor();
+            int anchorCol = offsetToPosition(getAnchor(), Bias.Forward).getMinor();
+            int caretPara = getCurrentParagraph();
+            int caretCol = getCaretColumn();
+            int from = Math.min(anchorPara, caretPara);
+            int to = Math.max(anchorPara, caretPara);
+            if (extraLine >= 0) {
+                from = Math.min(from, extraLine);
+                to = Math.max(to, extraLine);
             }
-            von = MarkdownZeilen.blockGrenzen(arten, von)[0];
-            bis = MarkdownZeilen.blockGrenzen(arten, bis)[1];
+            from = MarkdownLines.blockBounds(kinds, from)[0];
+            to = MarkdownLines.blockBounds(kinds, to)[1];
 
-            TreeSet<Integer> zeilen = new TreeSet<>(schmutzig);
+            TreeSet<Integer> lines = new TreeSet<>(dirty);
             for (int i = 0; i < n; i++) {
-                boolean alt = i >= rohVon && i <= rohBis;
-                boolean neu = i >= von && i <= bis;
-                if (alt != neu || artStil.get(i) != arten[i]) {
-                    zeilen.add(i);
+                boolean old = i >= rawFrom && i <= rawTo;
+                boolean fresh = i >= from && i <= to;
+                if (old != fresh || styledKinds.get(i) != kinds[i]) {
+                    lines.add(i);
                 }
             }
-            if (zeilen.isEmpty()) {
-                rohVon = von;
-                rohBis = bis;
+            if (lines.isEmpty()) {
+                rawFrom = from;
+                rawTo = to;
                 return;
             }
-            int acolNeu = acol;
-            int ccolNeu = ccol;
-            // Schreibmarke über die Umschaltung roh <-> formatiert retten
-            if (zeilen.contains(ap)) {
-                acolNeu = umrechnen(ap, acol, von, bis);
+            int newAnchorCol = anchorCol;
+            int newCaretCol = caretCol;
+            // Preserve the caret across the switch raw <-> formatted
+            if (lines.contains(anchorPara)) {
+                newAnchorCol = convertColumn(anchorPara, anchorCol, from, to);
             }
-            if (zeilen.contains(cp)) {
-                ccolNeu = umrechnen(cp, ccol, von, bis);
+            if (lines.contains(caretPara)) {
+                newCaretCol = convertColumn(caretPara, caretCol, from, to);
             }
-            // Zusammenhängende Läufe von hinten nach vorn ersetzen
-            List<int[]> laeufe = new ArrayList<>();
-            for (int i : zeilen) {
-                int[] letzter = laeufe.isEmpty() ? null : laeufe.get(laeufe.size() - 1);
-                if (letzter != null && letzter[1] == i - 1) {
-                    letzter[1] = i;
+            // Replace contiguous runs from back to front
+            List<int[]> runs = new ArrayList<>();
+            for (int i : lines) {
+                int[] last = runs.isEmpty() ? null : runs.get(runs.size() - 1);
+                if (last != null && last[1] == i - 1) {
+                    last[1] = i;
                 } else {
-                    laeufe.add(new int[] {i, i});
+                    runs.add(new int[] {i, i});
                 }
             }
-            for (int k = laeufe.size() - 1; k >= 0; k--) {
-                laufErsetzen(laeufe.get(k)[0], laeufe.get(k)[1], von, bis);
+            for (int k = runs.size() - 1; k >= 0; k--) {
+                replaceRun(runs.get(k)[0], runs.get(k)[1], from, to);
             }
-            for (int i : zeilen) {
-                artStil.set(i, arten[i]);
+            for (int i : lines) {
+                styledKinds.set(i, kinds[i]);
             }
-            schmutzig.clear();
-            rohVon = von;
-            rohBis = bis;
-            // Das Ersetzen von Text kann die Schreibmarke verschieben: immer wiederherstellen.
-            int a = position(ap, acolNeu).toOffset();
-            int c = position(cp, ccolNeu).toOffset();
+            dirty.clear();
+            rawFrom = from;
+            rawTo = to;
+            // Replacing text can move the caret: always restore it.
+            int a = position(anchorPara, newAnchorCol).toOffset();
+            int c = position(caretPara, newCaretCol).toOffset();
             if (a != getAnchor() || c != getCaretPosition()) {
                 if (a == c) {
                     moveTo(c);
@@ -297,92 +297,92 @@ public final class MarkdownEditor extends StyleClassedTextArea {
                 }
             }
         } finally {
-            intern = false;
+            internal = false;
         }
     }
 
-    /** Spalte einer Zeile nach dem Umschalten (alter Zustand: rohVon..rohBis). */
-    private int umrechnen(int zeile, int spalte, int neuVon, int neuBis) {
-        boolean warRoh = zeile >= rohVon && zeile <= rohBis;
-        boolean istRoh = zeile >= neuVon && zeile <= neuBis;
-        if (warRoh == istRoh) {
-            return spalte;
+    /** Column of a line after switching (old state: rawFrom..rawTo). */
+    private int convertColumn(int line, int column, int newFrom, int newTo) {
+        boolean wasRaw = line >= rawFrom && line <= rawTo;
+        boolean isRaw = line >= newFrom && line <= newTo;
+        if (wasRaw == isRaw) {
+            return column;
         }
-        String z = quelle.get(zeile);
-        if (warRoh) {
-            return darstellen(zeile, false).anzeigeVersatz(Math.min(spalte, z.length()));
+        String z = source.get(line);
+        if (wasRaw) {
+            return render(line, false).displayOffset(Math.min(column, z.length()));
         }
-        ZeilenArt alt = artStil.get(zeile);
-        ZeilenArt merk = arten[zeile];
-        arten[zeile] = alt == null ? merk : alt;
+        LineKind old = styledKinds.get(line);
+        LineKind remembered = kinds[line];
+        kinds[line] = old == null ? remembered : old;
         try {
-            return darstellen(zeile, false).quellVersatz(spalte);
+            return render(line, false).sourceOffset(column);
         } finally {
-            arten[zeile] = merk;
+            kinds[line] = remembered;
         }
     }
 
-    private void laufErsetzen(int a, int b, int neuVon, int neuBis) {
+    private void replaceRun(int a, int b, int newFrom, int newTo) {
         StringBuilder text = new StringBuilder();
         StyleSpansBuilder<Collection<String>> spans = new StyleSpansBuilder<>();
-        boolean leer = true;
+        boolean empty = true;
         for (int i = a; i <= b; i++) {
-            boolean roh = i >= neuVon && i <= neuBis;
-            ZeilenAnzeige z = darstellen(i, roh);
+            boolean raw = i >= newFrom && i <= newTo;
+            LineDisplay z = render(i, raw);
             if (i > a) {
                 text.append('\n');
                 spans.add(List.of(), 1);
-                leer = false;
+                empty = false;
             }
             text.append(z.text());
-            List<Wikilinks.Link> links = z.laeufe().stream().anyMatch(l -> l.stile().contains(Stil.WIKILINK))
-                    ? Wikilinks.finden(quelle.get(i)) : List.of();
+            List<Wikilinks.Link> links = z.runs().stream().anyMatch(l -> l.styles().contains(Style.WIKILINK))
+                    ? Wikilinks.find(source.get(i)) : List.of();
             int pos = 0;
-            for (ZeilenAnzeige.Lauf l : z.laeufe()) {
-                if (l.ende() > l.start()) {
-                    spans.add(klassen(z, l, links), l.ende() - l.start());
-                    pos = l.ende();
-                    leer = false;
+            for (LineDisplay.Run l : z.runs()) {
+                if (l.end() > l.start()) {
+                    spans.add(styleClasses(z, l, links), l.end() - l.start());
+                    pos = l.end();
+                    empty = false;
                 }
             }
             if (pos < z.text().length()) {
                 spans.add(List.of(), z.text().length() - pos);
-                leer = false;
+                empty = false;
             }
         }
         int start = position(a, 0).toOffset();
-        int ende = start;
+        int end = start;
         for (int i = a; i <= b; i++) {
-            ende += getParagraph(i).length();
+            end += getParagraph(i).length();
         }
-        ende += b - a;
-        String neu = text.toString();
-        if (!getText(start, ende).equals(neu)) {
-            replaceText(start, ende, neu);
+        end += b - a;
+        String fresh = text.toString();
+        if (!getText(start, end).equals(fresh)) {
+            replaceText(start, end, fresh);
         }
-        if (!leer) {
+        if (!empty) {
             setStyleSpans(start, spans.create());
         }
     }
 
-    private List<String> klassen(ZeilenAnzeige z, ZeilenAnzeige.Lauf l, List<Wikilinks.Link> links) {
+    private List<String> styleClasses(LineDisplay z, LineDisplay.Run l, List<Wikilinks.Link> links) {
         List<String> k = new ArrayList<>();
-        for (Stil s : l.stile()) {
+        for (Style s : l.styles()) {
             k.add("md-" + s.name().toLowerCase(java.util.Locale.ROOT).replace('_', '-'));
         }
-        if (l.markierung()) {
-            k.add("md-markierung");
+        if (l.markup()) {
+            k.add("md-markup");
         }
-        if (l.stile().contains(Stil.WIKILINK)) {
-            int q = z.quellVersatz(l.start());
+        if (l.styles().contains(Style.WIKILINK)) {
+            int q = z.sourceOffset(l.start());
             for (Wikilinks.Link w : links) {
-                if (q >= w.start() && q < w.ende()) {
+                if (q >= w.start() && q < w.end()) {
                     k.add("wikilink");
-                    Aufloesung a = aufloeser.apply(w.ziel());
-                    if (a.fehlt()) {
-                        k.add("wikilink-fehlt");
-                    } else if (a.mehrdeutig()) {
-                        k.add("wikilink-mehrdeutig");
+                    LinkResolution a = resolver.apply(w.target());
+                    if (a.missing()) {
+                        k.add("wikilink-missing");
+                    } else if (a.ambiguous()) {
+                        k.add("wikilink-ambiguous");
                     }
                     break;
                 }
@@ -391,39 +391,39 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         return k;
     }
 
-    // ---------------------------------------------------------------- Maus
+    // ---------------------------------------------------------------- Mouse
 
-    private void beiMaus(MouseEvent e) {
+    private void onMouse(MouseEvent e) {
         if (e.getButton() != MouseButton.PRIMARY || e.getClickCount() != 1 || e.isShiftDown()) {
             return;
         }
-        var treffer = hit(e.getX(), e.getY()).getCharacterIndex();
-        if (treffer.isEmpty()) {
+        var hitResult = hit(e.getX(), e.getY()).getCharacterIndex();
+        if (hitResult.isEmpty()) {
             return;
         }
-        var p = offsetToPosition(treffer.getAsInt(), Bias.Forward);
-        if (klick(p.getMajor(), p.getMinor())) {
+        var p = offsetToPosition(hitResult.getAsInt(), Bias.Forward);
+        if (click(p.getMajor(), p.getMinor())) {
             e.consume();
         }
     }
 
-    /** Klick auf Zeichen {@code spalte} der Anzeigezeile; true, wenn er einen Link oder eine Checkbox traf. */
-    boolean klick(int zeile, int spalte) {
-        abgleichen();
-        if (zeile < 0 || zeile >= quelle.size() || istRoh(zeile)) {
+    /** Click on character {@code column} of the display line; true if it hit a link or a checkbox. */
+    boolean click(int line, int column) {
+        reconcile();
+        if (line < 0 || line >= source.size() || isRaw(line)) {
             return false;
         }
-        ZeilenAnzeige z = darstellen(zeile, false);
-        var stile = z.stileAn(spalte);
-        if (stile.contains(Stil.CHECKBOX_OFFEN) || stile.contains(Stil.CHECKBOX_ERLEDIGT)) {
-            checkboxUmschalten(zeile, z.checkboxQuellIndex());
+        LineDisplay z = render(line, false);
+        var styles = z.stylesAt(column);
+        if (styles.contains(Style.CHECKBOX_OPEN) || styles.contains(Style.CHECKBOX_DONE)) {
+            toggleCheckbox(line, z.checkboxSourceIndex());
             return true;
         }
-        if (stile.contains(Stil.WIKILINK)) {
-            int q = z.quellVersatz(spalte);
-            for (Wikilinks.Link w : Wikilinks.finden(quelle.get(zeile))) {
-                if (q >= w.start() && q < w.ende()) {
-                    linkHandler.accept(w.ziel());
+        if (styles.contains(Style.WIKILINK)) {
+            int q = z.sourceOffset(column);
+            for (Wikilinks.Link w : Wikilinks.find(source.get(line))) {
+                if (q >= w.start() && q < w.end()) {
+                    linkHandler.accept(w.target());
                     return true;
                 }
             }
@@ -431,52 +431,52 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         return false;
     }
 
-    private void checkboxUmschalten(int zeile, int index) {
+    private void toggleCheckbox(int line, int index) {
         if (index < 0) {
             return;
         }
-        StringBuilder sb = new StringBuilder(quelle.get(zeile));
+        StringBuilder sb = new StringBuilder(source.get(line));
         sb.setCharAt(index, sb.charAt(index) == ' ' ? 'x' : ' ');
-        quelle.set(zeile, sb.toString());
-        schmutzig.add(zeile);
-        abgleichen();
+        source.set(line, sb.toString());
+        dirty.add(line);
+        reconcile();
     }
 
-    // ---------------------------------------------------------------- Tasten
+    // ---------------------------------------------------------------- Keys
 
-    private void beiTaste(KeyEvent e) {
+    private void onKey(KeyEvent e) {
         if (new KeyCodeCombination(KeyCode.Z, KeyCombination.SHORTCUT_DOWN).match(e)) {
-            zuruecksetzen(rueckgaengig, wiederholen);
+            restore(undoStack, redoStack);
             e.consume();
             return;
         }
         if (new KeyCodeCombination(KeyCode.Y, KeyCombination.SHORTCUT_DOWN).match(e)
                 || new KeyCodeCombination(KeyCode.Z, KeyCombination.SHORTCUT_DOWN, KeyCombination.SHIFT_DOWN)
                         .match(e)) {
-            zuruecksetzen(wiederholen, rueckgaengig);
+            restore(redoStack, undoStack);
             e.consume();
             return;
         }
         if (getSelection().getLength() != 0) {
             return;
         }
-        int zeile = getCurrentParagraph();
-        if (e.getCode() == KeyCode.BACK_SPACE && getCaretColumn() == 0 && zeile > 0) {
-            // Zeilenumbruch löschen: die Vorzeile muss dazu roh sein
-            abgleichen();
-            zusatz = zeile - 1;
-            abgleichen();
-            zusatz = -1;
-            int p = position(zeile, 0).toOffset();
+        int line = getCurrentParagraph();
+        if (e.getCode() == KeyCode.BACK_SPACE && getCaretColumn() == 0 && line > 0) {
+            // Deleting a line break: the previous line must be raw for that
+            reconcile();
+            extraLine = line - 1;
+            reconcile();
+            extraLine = -1;
+            int p = position(line, 0).toOffset();
             deleteText(p - 1, p);
             e.consume();
-        } else if (e.getCode() == KeyCode.DELETE && zeile < quelle.size() - 1
-                && getCaretColumn() == getParagraph(zeile).length()) {
-            abgleichen();
-            zusatz = zeile + 1;
-            abgleichen();
-            zusatz = -1;
-            int p = position(zeile, getParagraph(zeile).length()).toOffset();
+        } else if (e.getCode() == KeyCode.DELETE && line < source.size() - 1
+                && getCaretColumn() == getParagraph(line).length()) {
+            reconcile();
+            extraLine = line + 1;
+            reconcile();
+            extraLine = -1;
+            int p = position(line, getParagraph(line).length()).toOffset();
             deleteText(p, p + 1);
             e.consume();
         }

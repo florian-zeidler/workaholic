@@ -9,12 +9,12 @@ import org.junit.jupiter.api.Test;
 class LauncherTest {
 
     @Test
-    void erbtNichtVonApplication() {
+    void doesNotExtendApplication() {
         assertThat(Application.class.isAssignableFrom(Launcher.class)).isFalse();
     }
 
     @Test
-    void hatOeffentlicheMain() throws Exception {
+    void hasPublicMain() throws Exception {
         var main = Launcher.class.getMethod("main", String[].class);
         assertThat(Modifier.isStatic(main.getModifiers())).isTrue();
     }

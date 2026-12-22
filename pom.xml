@@ -19,7 +19,7 @@
     <junit.version>5.12.2</junit.version>
     <assertj.version>3.27.3</assertj.version>
     <testfx.version>4.0.18</testfx.version>
-    <!-- Fensterlose JavaFX-Plattform (ab JavaFX 26) fuer UI-Tests ohne Bildschirm -->
+    <!-- Headless JavaFX platform (since JavaFX 26) for UI tests without a display -->
     <ui.test.args>--enable-native-access=ALL-UNNAMED -Dglass.platform=Headless -Dprism.order=sw -Dprism.text=t2k -Djava.awt.headless=true</ui.test.args>
   </properties>
 

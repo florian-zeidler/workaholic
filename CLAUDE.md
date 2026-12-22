@@ -39,6 +39,13 @@ Läuft als eigenständige App auf Windows und macOS.
 - Dateinamen ohne Zeichen, die Windows verbietet (\ / : * ? " < > |).
 - Code muss unter Windows, macOS und Linux laufen.
 
+## Sprache
+- Bezeichner und Kommentare im Code (Java, CSS, pom.xml) sind englisch.
+- Neue Fachbegriffe im selben PR in docs/glossar.md eintragen, pro Begriff
+  genau ein englisches Wort.
+- Oberflächentexte, Dokumentation, Tickets und PRs bleiben deutsch.
+- Das Datenformat bleibt wie in docs/datenformat.md (deutsche Schlüssel).
+
 ## Arbeitsweise
 - Nur ändern, was das Ticket verlangt.
 - Kleine, nachvollziehbare Commits.
