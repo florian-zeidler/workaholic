@@ -100,4 +100,29 @@ class WikilinkUiIT {
         robot.clickOn("#speichern");
         assertThat(warnungen).hasSize(1);
     }
+
+    private void waehlen(FxRobot robot, String titel) {
+        ListView<Notiz> liste = robot.lookup("#liste").queryListView();
+        robot.interact(() -> liste.getSelectionModel().select(liste.getItems().stream()
+                .filter(n -> n.titel().equals(titel)).findFirst().orElseThrow()));
+    }
+
+    @Test
+    void rueckverweiseZeigenVerweisendeNotizUndKlickOeffnetSie(FxRobot robot) {
+        waehlen(robot, "Ziel");
+        assertThat(robot.lookup("#rueckverweiseTitel").queryLabeled().getText()).isEqualTo("Rückverweise (1)");
+        assertThat(robot.lookup("#rueckverweise").queryListView().getItems()).hasSize(1);
+        robot.clickOn("Gehe zu [[Ziel|dorthin]] oder [[Neues Thema]].");
+        assertThat(titel(robot)).isEqualTo("Start");
+    }
+
+    @Test
+    void linkEntfernenUndSpeichernLaesstEintragVerschwinden(FxRobot robot) {
+        waehlen(robot, "Start");
+        robot.interact(() -> robot.lookup("#text").queryAs(MarkdownEditor.class).setMarkdown("ohne Links"));
+        robot.clickOn("#speichern");
+        waehlen(robot, "Ziel");
+        assertThat(robot.lookup("#rueckverweiseTitel").queryLabeled().getText()).isEqualTo("Rückverweise (0)");
+        assertThat(robot.lookup("#rueckverweise").queryListView().getItems()).isEmpty();
+    }
 }
