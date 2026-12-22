@@ -184,34 +184,29 @@ class MarkdownEditorUiIT {
         load(robot, sb.toString());
         long load = (System.nanoTime() - t0) / 1_000_000;
         caretAt(robot, 1000, 0);
-        long[] fx = new long[50];
+        // Only the work on the FX thread is timed. Waiting for the next pulse is left out,
+        // because its duration depends on the load of the machine, not on the editor.
+        long[] model = new long[50];
         long[] total = new long[50];
-        long[] empty = new long[50];
         for (int i = 0; i < 50; i++) {
-            long t = System.nanoTime();
-            robot.interact(() -> { });
-            WaitForAsyncUtils.waitForFxEvents();
-            empty[i] = (System.nanoTime() - t) / 1_000_000;
-        }
-        for (int i = 0; i < 50; i++) {
-            long t = System.nanoTime();
             int k = i;
             robot.interact(() -> {
-                long t1 = System.nanoTime();
+                long t = System.nanoTime();
                 editor.insertText(editor.getCaretPosition(), "x");
                 editor.reconcile();
-                fx[k] = (System.nanoTime() - t1) / 1_000_000;
+                model[k] = (System.nanoTime() - t) / 1_000_000;
+                editor.getScene().getRoot().applyCss();
+                editor.getScene().getRoot().layout();
+                total[k] = (System.nanoTime() - t) / 1_000_000;
             });
             WaitForAsyncUtils.waitForFxEvents();
-            total[i] = (System.nanoTime() - t) / 1_000_000;
         }
-        java.util.Arrays.sort(fx);
+        java.util.Arrays.sort(model);
         java.util.Arrays.sort(total);
-        java.util.Arrays.sort(empty);
-        System.out.println("Laden 2000 Zeilen: " + load + " ms; pro Taste (Median): Modell+Anzeige " + fx[25]
-                + " ms, mit Layout/Puls " + total[25] + " ms, Leerlauf-Grundwert " + empty[25] + " ms");
-        assertThat(fx[25]).as("Median pro Taste (Modell und Stil) in ms").isLessThan(20);
-        assertThat(total[25] - empty[25]).as("Median pro Taste inkl. Layout, ohne Grundwert, in ms").isLessThan(50);
+        System.out.println("Laden 2000 Zeilen: " + load + " ms; pro Taste (Median): Modell+Anzeige " + model[25]
+                + " ms, mit CSS und Layout " + total[25] + " ms (Maximum " + total[49] + " ms)");
+        assertThat(model[25]).as("Median pro Taste (Modell und Stil) in ms").isLessThan(20);
+        assertThat(total[25]).as("Median pro Taste inkl. CSS und Layout in ms").isLessThan(50);
         assertThat(editor.getMarkdown().lines().skip(1000).findFirst().orElseThrow()).contains("x");
     }
 }
