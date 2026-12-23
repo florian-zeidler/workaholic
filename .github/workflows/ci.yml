@@ -1,5 +1,12 @@
 name: CI
-on: [push, pull_request]
+
+# Branches testet der Lauf zum PR. Der Push-Lauf gilt nur für main, sonst liefe
+# jeder Push auf einen PR-Branch doppelt und bräuchte zwei Mac-Rechner.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
 jobs:
   verify:
     strategy:
