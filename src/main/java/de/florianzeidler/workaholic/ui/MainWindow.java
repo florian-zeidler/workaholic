@@ -48,6 +48,7 @@ public final class MainWindow extends BorderPane {
     private final PauseTransition autoSave = new PauseTransition(AUTOSAVE_DELAY);
     private Note current;
     private boolean filling;
+    private boolean saving;
 
     public MainWindow(NoteRepository repository) {
         this(repository, UserPrompts.dialogs());
@@ -87,7 +88,8 @@ public final class MainWindow extends BorderPane {
         title.setOnAction(e -> commitTitle());
         title.focusedProperty().addListener((o, was, focused) -> {
             if (!focused) {
-                commitTitle();
+                // Later: a click in the list must select its note before saving changes the entries.
+                Platform.runLater(this::commitTitle);
             }
         });
         sceneProperty().addListener((o, a, scene) -> {
@@ -240,7 +242,7 @@ public final class MainWindow extends BorderPane {
 
     /** Saves the text after the pause; the title is only taken over when the title field is left. */
     private void autoSaveText() {
-        if (current == null) {
+        if (saving || current == null) {
             return;
         }
         String error = trySave(false);
@@ -250,7 +252,8 @@ public final class MainWindow extends BorderPane {
     }
 
     private void commitTitle() {
-        if (filling || current == null) {
+        // A dialog shown while saving takes the focus from the title field: do not start over.
+        if (filling || saving || current == null) {
             return;
         }
         autoSave.stop();
@@ -281,7 +284,21 @@ public final class MainWindow extends BorderPane {
             notes.remove(current);
             filling = false;
         }
+        sortNotes();
         return true;
+    }
+
+    /**
+     * Most recently modified first. Only when a note is left: while the user is writing or moving the
+     * mouse to the list, the entries must stay where they are.
+     */
+    private void sortNotes() {
+        filling = true;
+        try {
+            FXCollections.sort(notes, Comparator.comparing(Note::modified).reversed());
+        } finally {
+            filling = false;
+        }
     }
 
     private void watchClose(Window window) {
@@ -307,6 +324,7 @@ public final class MainWindow extends BorderPane {
         if (!titleChanged && newContent.equals(current.content())) {
             return null;
         }
+        saving = true;
         try {
             if (titleChanged) {
                 if (LinkResolution.titleTaken(notes, current, newTitle)) {
@@ -323,10 +341,10 @@ public final class MainWindow extends BorderPane {
             try {
                 int index = notes.indexOf(current);
                 if (index >= 0) {
-                    notes.remove(index);
+                    notes.set(index, n);
+                } else {
+                    notes.add(n);
                 }
-                notes.add(n);
-                FXCollections.sort(notes, Comparator.comparing(Note::modified).reversed());
                 noteList.getSelectionModel().select(n);
             } finally {
                 filling = false;
@@ -336,6 +354,8 @@ public final class MainWindow extends BorderPane {
             return null;
         } catch (UncheckedIOException e) {
             return e.getMessage();
+        } finally {
+            saving = false;
         }
     }
 
