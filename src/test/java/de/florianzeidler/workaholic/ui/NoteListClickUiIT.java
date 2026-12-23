@@ -104,6 +104,22 @@ class NoteListClickUiIT {
     }
 
     @Test
+    void listDoesNotMoveWhileTypingAndIsSortedWhenNoteIsLeft(FxRobot robot) throws IOException {
+        ListView<Note> list = robot.lookup("#noteList").queryListView();
+        clickNote(robot, "Caesar");
+        robot.clickOn("#text").write("y");
+        robot.sleep((long) MainWindow.AUTOSAVE_DELAY.toMillis() + 600);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertThat(Files.readString(data.resolve("notizen").resolve("caesar.md"))).contains("y");
+        assertThat(list.getItems()).extracting(Note::title).containsExactly("Anton", "Berta", "Caesar", "Dora");
+        assertThat(list.getSelectionModel().getSelectedItem().title()).isEqualTo("Caesar");
+
+        clickNote(robot, "Berta");
+        assertOpen(robot, "Berta", "Siehe [[Dora]]");
+        assertThat(list.getItems()).extracting(Note::title).containsExactly("Caesar", "Anton", "Berta", "Dora");
+    }
+
+    @Test
     void clickAfterNewNoteOpensClickedNoteAndKeepsNewOne(FxRobot robot) {
         robot.clickOn("#newNote").write("Neu");
         robot.clickOn("#text").write("Hallo");
