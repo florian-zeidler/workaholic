@@ -48,6 +48,7 @@ public final class MainWindow extends BorderPane {
     private final PauseTransition autoSave = new PauseTransition(AUTOSAVE_DELAY);
     private Note current;
     private boolean filling;
+    private boolean saving;
 
     public MainWindow(NoteRepository repository) {
         this(repository, UserPrompts.dialogs());
@@ -87,7 +88,8 @@ public final class MainWindow extends BorderPane {
         title.setOnAction(e -> commitTitle());
         title.focusedProperty().addListener((o, was, focused) -> {
             if (!focused) {
-                commitTitle();
+                // Later: saving re-sorts the list, which must not happen before a click there has selected its note.
+                Platform.runLater(this::commitTitle);
             }
         });
         sceneProperty().addListener((o, a, scene) -> {
@@ -240,7 +242,7 @@ public final class MainWindow extends BorderPane {
 
     /** Saves the text after the pause; the title is only taken over when the title field is left. */
     private void autoSaveText() {
-        if (current == null) {
+        if (saving || current == null) {
             return;
         }
         String error = trySave(false);
@@ -250,7 +252,8 @@ public final class MainWindow extends BorderPane {
     }
 
     private void commitTitle() {
-        if (filling || current == null) {
+        // A dialog shown while saving takes the focus from the title field: do not start over.
+        if (filling || saving || current == null) {
             return;
         }
         autoSave.stop();
@@ -307,6 +310,7 @@ public final class MainWindow extends BorderPane {
         if (!titleChanged && newContent.equals(current.content())) {
             return null;
         }
+        saving = true;
         try {
             if (titleChanged) {
                 if (LinkResolution.titleTaken(notes, current, newTitle)) {
@@ -336,6 +340,8 @@ public final class MainWindow extends BorderPane {
             return null;
         } catch (UncheckedIOException e) {
             return e.getMessage();
+        } finally {
+            saving = false;
         }
     }
 
