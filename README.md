@@ -7,7 +7,8 @@ Bisher verwaltet workaholic Notizen. Aufgaben und Projekte sind geplant.
 
 ## Funktionen
 
-- **Notizen:** anlegen und bearbeiten, gespeichert wird automatisch. Die zuletzt geänderte Notiz steht oben.
+- **Notizen:** anlegen und bearbeiten, gespeichert wird automatisch. Die zuletzt geänderte Notiz
+  steht oben, eingeordnet wird sie, sobald du sie verlässt.
 - **Editor mit Live-Vorschau:** Markdown erscheint formatiert, nur die Zeile mit der
   Schreibmarke zeigt den Rohtext. Checkboxen lassen sich anklicken.
 - **Wikilinks:** `[[Titel]]` oder `[[Titel|Anzeigetext]]` verweist auf eine andere Notiz. Beim

@@ -88,7 +88,7 @@ public final class MainWindow extends BorderPane {
         title.setOnAction(e -> commitTitle());
         title.focusedProperty().addListener((o, was, focused) -> {
             if (!focused) {
-                // Later: saving re-sorts the list, which must not happen before a click there has selected its note.
+                // Later: a click in the list must select its note before saving changes the entries.
                 Platform.runLater(this::commitTitle);
             }
         });
@@ -284,7 +284,21 @@ public final class MainWindow extends BorderPane {
             notes.remove(current);
             filling = false;
         }
+        sortNotes();
         return true;
+    }
+
+    /**
+     * Most recently modified first. Only when a note is left: while the user is writing or moving the
+     * mouse to the list, the entries must stay where they are.
+     */
+    private void sortNotes() {
+        filling = true;
+        try {
+            FXCollections.sort(notes, Comparator.comparing(Note::modified).reversed());
+        } finally {
+            filling = false;
+        }
     }
 
     private void watchClose(Window window) {
@@ -327,10 +341,10 @@ public final class MainWindow extends BorderPane {
             try {
                 int index = notes.indexOf(current);
                 if (index >= 0) {
-                    notes.remove(index);
+                    notes.set(index, n);
+                } else {
+                    notes.add(n);
                 }
-                notes.add(n);
-                FXCollections.sort(notes, Comparator.comparing(Note::modified).reversed());
                 noteList.getSelectionModel().select(n);
             } finally {
                 filling = false;
