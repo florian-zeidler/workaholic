@@ -229,7 +229,7 @@ public abstract class AbstractVisualMode extends CommandBasedMode {
                 leafBind('P', replace),
                 leafBind('~', swapCase),
                 leafBind('J', joinLines),
-                leafBind(':', commandLineMode),
+                // workaholic: no binding for ':', it could start programs or touch files
                 leafBind('>', shiftRight),
                 leafBind('<', shiftLeft),
                 transitionBind('g',

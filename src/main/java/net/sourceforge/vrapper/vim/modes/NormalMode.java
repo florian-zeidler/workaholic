@@ -101,7 +101,6 @@ public class NormalMode extends CommandBasedMode {
                     operatorKeyMap('c'),
                     operatorKeyMap('d'),
                     operatorKeyMap('y'),
-                    operatorKeyMap('!'),
                     operatorKeyMap('<'),
                     operatorKeyMap('>'),
                     transitionBind('g', 
@@ -189,7 +188,7 @@ public class NormalMode extends CommandBasedMode {
                 operatorCmdsWithUpperCase('d', delete, toEol,     textObjects),
                 operatorCmdsWithUpperCase('y', yank,   toEolForY, textObjects),
                 operatorCmdsWithUpperCase('c', change, toEol,     textObjectsForChange),
-                operatorCmds('!', NormalLineRangeOperation.INSTANCE, textObjects),
+                // workaholic: no binding for '!', it could start programs or touch files
                 operatorCmds('>', InsertShiftWidth.INSERT, textObjects),
                 operatorCmds('<', InsertShiftWidth.REMOVE, textObjects),
                 prefixedOperatorCmds('g', 'q', format, textObjects),
@@ -200,7 +199,7 @@ public class NormalMode extends CommandBasedMode {
                         leafBind('a', (Command) new ChangeToInsertModeCommand(new MotionCommand(moveRight))),
                         leafBind('I', (Command) new ChangeToInsertModeCommand(new MotionCommand(bol))),
                         leafBind('A', (Command) new ChangeToInsertModeCommand(new MotionCommand(eol))),
-                        leafBind(':', ChangeToCommandLineCommand.INSTANCE),
+                        // workaholic: no binding for ':', it could start programs or touch files
                         leafBind('?', (Command) new ChangeToSearchModeCommand(true, nextResult)),
                         leafBind('/', (Command) new ChangeToSearchModeCommand(false, nextResult)),
                         leafBind('R', (Command) new ReplaceMode.ChangeToReplaceModeCommand()),
@@ -255,9 +254,7 @@ public class NormalMode extends CommandBasedMode {
                                 leafBind('q', CloseCommand.CLOSE)),
                         leafCtrlBind('a', incrementNum),
                         leafCtrlBind('x', decrementNum),
-                        transitionBind('Z',
-                            leafBind('Z', saveAndClose),
-                            leafBind('Q', (Command)CloseCommand.FORCED_CLOSE)),
+                        // workaholic: no binding for 'ZZ' and 'ZQ', it could start programs or touch files
                         transitionBind('z',
                             leafBind('z', centerLine),
                             leafBind('.', centerLine),

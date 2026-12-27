@@ -573,8 +573,7 @@ public class InsertMode extends AbstractMode {
             platformSpecificState,
             state(
                     // Alt+O - temporary go into command mode
-                    leafBind(new SimpleKeyStroke('o', EnumSet.of(Modifier.ALT)),
-                            (Command)new ChangeModeCommand(CommandLineMode.NAME, RESUME_ON_MODE_ENTER)),
+                    // workaholic: no binding for Alt+O (command line), it could start programs or touch files
             		leafCtrlBind('a', (Command)PasteRegisterCommand.PASTE_LAST_INSERT),
             		leafCtrlBind('e', (Command)InsertAdjacentCharacter.LINE_BELOW),
             		leafCtrlBind('y', (Command)InsertAdjacentCharacter.LINE_ABOVE),

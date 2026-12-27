@@ -1,0 +1,15 @@
+Vrapper – Kern (net.sourceforge.vrapper.core)
+
+Vrapper ist das Vim-Plugin für Eclipse. Workaholic enthält davon nur den Kern, der ohne Eclipse läuft.
+
+Quelle:  https://github.com/vrapper/vrapper
+Stand:   Commit 986d1da3bc5574835cf46b2aa8c9fa061e4b44bc
+Ordner:  plugins/net.sourceforge.vrapper.core/src
+Rechte:  bei den Autoren von Vrapper
+Lizenz:  GNU General Public License, Version 3 oder neuer. Der Text der Version 3 liegt als LICENSE
+         im Repository von Workaholic und unter https://www.gnu.org/licenses/gpl-3.0.html.
+
+Änderungen für Workaholic (Dezember 2026), im Code mit "workaholic:" markiert:
+- MoveLeft, MoveRight: Ein Emoji zählt als ein Zeichen.
+- NormalMode, AbstractVisualMode, InsertMode: Die Befehlszeile (":" und Alt+O), der Filter "!" sowie
+  "ZZ" und "ZQ" sind entfernt, weil sie Programme starten oder Dateien ändern könnten.
