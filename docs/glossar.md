@@ -14,11 +14,13 @@ nach dem deutschen Begriff sortiert.
 | Auflösung | resolution | Zuordnung eines Linktitels zu einer Notiz |
 | Aufzählungspunkt | bullet | Anstelle von `-` angezeigtes Listenzeichen |
 | Autospeichern | autosave | Automatisches Speichern kurz nach der letzten Eingabe |
+| Auswahl | selection | Markierter Text |
 | Bereich | segment | Abschnitt einer Zeile mit gleichem Stil (Text oder Markierung) |
 | Checkbox | checkbox | Kästchen `[ ]` / `[x]` in einer Listenzeile |
 | Datei | file | Markdown-Datei einer Notiz |
 | Dateiname | file name | Name der Datei, aus dem Titel abgeleitet |
 | Datenordner | data folder | Ordner, unter dem die Notizen liegen |
+| Einfügemodus | insert mode | Modus, in dem getippte Zeichen in den Text gehen |
 | erledigt | done | Abgehakte Checkbox |
 | erstellt | created | Zeitpunkt des Anlegens einer Notiz |
 | fehlend | missing | Linkziel, zu dem es keine Notiz gibt |
@@ -28,6 +30,8 @@ nach dem deutschen Begriff sortiert.
 | Liste | list | Aufzählung im Markdown-Text |
 | Markierung | markup | Markdown-Zeichen, die in der Anzeige ausgeblendet werden |
 | mehrdeutig | ambiguous | Linktitel, auf den mehrere Notizen passen |
+| Modus | mode | Bestimmt beim modalen Arbeiten, was eine Taste bewirkt |
+| Normalmodus | normal mode | Modus für Bewegungen und Befehle |
 | Notiz | note | Eine Datei mit Titel und Inhalt |
 | Notizliste | note list | Liste aller Notizen links im Fenster |
 | nummeriert | numbered | Geordnete Liste (`1.`) |
