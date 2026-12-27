@@ -1,0 +1,27 @@
+words-de.txt: the 100,000 most frequent German words with at least five letters (counting "ß" as
+"ss"), most frequent first.
+
+The list is distributed under the GNU General Public License, version 3 (see LICENSE in the
+repository). It was derived in December 2026 from the two sources below: words and their order come
+from wordfreq, igerman98 was used to keep only valid words and to restore capital letters and "ß".
+
+1. wordfreq 3.1.1 by Robyn Speer, file large_de.msgpack.gz
+   https://github.com/rspeer/wordfreq
+   https://doi.org/10.5281/zenodo.7199437
+   Data: Creative Commons Attribution-ShareAlike 4.0
+   https://creativecommons.org/licenses/by-sa/4.0/
+   Changes: shortened, filtered, capitalisation and "ß" restored, frequencies removed.
+   wordfreq contains data from, among others:
+   - Google Books Ngrams, http://books.google.com/ngrams
+   - The Leeds Internet Corpus, http://corpus.leeds.ac.uk/list.html
+   - Wikipedia, http://www.wikipedia.org
+   - ParaCrawl, https://paracrawl.eu
+   - OPUS OpenSubtitles 2018, http://opus.nlpl.eu/OpenSubtitles.php,
+     with data from http://www.opensubtitles.org/
+   - SUBTLEX word lists by Marc Brysbaert et al. (SUBTLEX is freely available data),
+     http://crr.ugent.be/programs-data/subtitle-frequencies
+
+2. igerman98 by Björn Jacke, taken from the npm package dictionary-de 3.0.0
+   https://www.j3e.de/ispell/igerman98/
+   Copyright (C) 1999-2016 Björn Jacke <bjoern@j3e.de>
+   GNU General Public License, version 2 or 3; version 3 is used here.
