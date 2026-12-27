@@ -78,3 +78,6 @@ die Arbeit auf demselben Branch fort. Das Mergen bleibt beim Menschen.
 ## Lizenz
 
 [GNU General Public License, Version 3](LICENSE)
+
+Enthält den Kern von [Vrapper](https://github.com/vrapper/vrapper) (GPL 3 oder neuer), siehe
+[Herkunft und Änderungen](src/main/resources/net/sourceforge/vrapper/vrapper-license.txt).

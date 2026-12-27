@@ -11,7 +11,13 @@ public class MoveRight extends LeftRightMotion {
 	@Override
 	protected int destination(int offset, TextContent content, int count) {
 	    int lineEnd = content.getLineInformationOfOffset(offset).getEndOffset();
-		return Math.min(lineEnd, offset+count);
+		int target = offset;
+		// workaholic: a surrogate pair (emoji) counts as one character
+		for (int i = 0; i < count && target < lineEnd; i++) {
+			target += target + 1 < lineEnd && Character.isSurrogatePair(
+					content.getText(target, 1).charAt(0), content.getText(target + 1, 1).charAt(0)) ? 2 : 1;
+		}
+		return target;
 	}
 
 }
