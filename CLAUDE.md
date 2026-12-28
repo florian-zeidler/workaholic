@@ -23,6 +23,11 @@ Läuft als eigenständige App auf Windows und macOS.
 - Schlüssel englisch und nach Bereich gegliedert (z. B. note.new). Deutsch
   ist die Grundfassung ohne Sprachkürzel.
 
+## Wortergänzung
+- Jedes neue freie Textfeld (ohne eigene Vorschläge oder feste Auswahl) bekommt die
+  Wortergänzung: im Konstruktor `WordCompletionPopup.install(feld, wortVorschlaege)`
+  aufrufen, mit dem `WordSuggester` aus dem `MainWindow`.
+
 ## Befehle
 - Alle Tests inkl. UI-Tests (ohne Bildschirm): ./mvnw verify
 - Nur Unit-Tests (*Test): ./mvnw test

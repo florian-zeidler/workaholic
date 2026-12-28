@@ -13,6 +13,10 @@ Bisher verwaltet workaholic Notizen. Aufgaben und Projekte sind geplant.
   Schreibmarke zeigt den Rohtext. Checkboxen lassen sich anklicken.
 - **Wikilinks:** `[[Titel]]` oder `[[Titel|Anzeigetext]]` verweist auf eine andere Notiz. Beim
   Tippen von `[[` erscheinen passende Titel. Ein Klick auf einen Link ohne Ziel legt die Notiz an.
+- **Wortergänzung:** Ab drei getippten Buchstaben schlägt workaholic im Editor und im Titelfeld
+  passende deutsche Wörter vor, zuerst eigene Wörter aus deinen Notizen (ab zwei Vorkommen), dann
+  Wörter aus einer mitgelieferten Liste. Tab übernimmt, Pfeiltasten und Enter wählen, Escape
+  schließt. Alles läuft lokal.
 - **Umbenennen:** Ändert sich ein Titel, passt workaholic die Links in anderen Notizen nach
   Rückfrage an.
 - **Rückverweise:** Unter jeder Notiz steht, welche Notizen auf sie verlinken.
@@ -78,6 +82,10 @@ die Arbeit auf demselben Branch fort. Das Mergen bleibt beim Menschen.
 ## Lizenz
 
 [GNU General Public License, Version 3](LICENSE)
+
+Die Wortliste für die Wortergänzung stammt aus wordfreq (CC BY-SA 4.0) und dem Wörterbuch
+igerman98 (GPL 2 oder 3) und steht unter GPL 3, siehe
+[Quelle und Lizenz](src/main/resources/de/florianzeidler/workaholic/words/words-de-license.txt).
 
 Enthält den Kern von [Vrapper](https://github.com/vrapper/vrapper) (GPL 3 oder neuer), siehe
 [Herkunft und Änderungen](src/main/resources/net/sourceforge/vrapper/vrapper-license.txt).
