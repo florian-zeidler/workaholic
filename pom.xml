@@ -6,7 +6,7 @@
 
   <groupId>de.florianzeidler</groupId>
   <artifactId>workaholic</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.2.1</version>
   <name>workaholic</name>
 
   <properties>

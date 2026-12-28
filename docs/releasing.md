@@ -2,34 +2,43 @@
 
 Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) (`MAJOR.MINOR.PATCH`).
 
-- Die Version entsteht aus dem Git-Tag `vX.Y.Z`. Der Workflow setzt sie mit
-  `versions:set` im Build; die `pom.xml` bleibt bei `X.Y.Z-SNAPSHOT`.
+- Die Version steht in der `pom.xml`, ohne `-SNAPSHOT`. Vor jedem Release hebt ein PR
+  sie an. Der Git-Tag heißt `vX.Y.Z`; passt er nicht zur `pom.xml`, bricht der Workflow ab.
+- Releases sind nach dem Veröffentlichen unveränderlich: Dateien lassen sich nicht
+  nachreichen, und ein Tag lässt sich nicht erneut verwenden. Enthält ein Release einen
+  Fehler, folgt die nächste PATCH-Version.
 - Solange die Version `0.x` ist, dürfen Änderungen brechen. Ab `1.0.0` gilt SemVer strikt.
 - Das Datenformat (`docs/datenformat.md`) gehört zur öffentlichen Schnittstelle:
   Änderung mit Migration = mindestens MINOR, nicht mehr lesbare alte Dateien = MAJOR.
 
 ## Ablauf
 
-1. In ein Ticket schreiben: `@claude Release 0.1.0`. Ohne Versionsnummer schlägt
+1. Die Version in der `pom.xml` per PR anheben und mergen.
+2. In ein Ticket schreiben: `@claude Release 0.1.0`. Ohne Versionsnummer schlägt
    Claude eine vor und wartet auf die Bestätigung.
-2. Claude prüft `main` und setzt den Tag `v0.1.0`.
-3. Der Workflow `release.yml` testet, baut auf Windows und macOS, startet beide
+3. Claude prüft `main` und setzt den Tag `v0.1.0`.
+4. Der Workflow `release.yml` testet, baut auf Windows und macOS, startet beide
    Pakete zur Probe und legt das GitHub Release mit automatisch erzeugten
    Release Notes an.
-4. Release prüfen.
+5. Release prüfen.
 
 Von Hand geht es genauso: `git tag v0.1.0 origin/main && git push origin v0.1.0`.
+Das Release nicht über die GitHub-Seite anlegen: Es wäre sofort veröffentlicht, und der
+Workflow könnte keine Dateien mehr hinzufügen.
 
 Bei PRs, die `release.yml` oder `pom.xml` ändern, läuft ein Probebau ohne
 Veröffentlichung.
 
 ## Ablauf für Claude
 
-1. Fehlt die Version in der Anfrage, schlag anhand der seit dem letzten Tag
-   gemergten PRs und der Regeln oben eine vor. Setz noch keinen Tag und warte auf
+1. Fehlt die Version in der Anfrage, schlag die aus der `pom.xml` vor. Gibt es dazu schon
+   ein Release, schlag anhand der seit dem letzten Tag gemergten PRs und der Regeln oben
+   eine neue vor. Setz noch keinen Tag und warte auf
    die Bestätigung.
 2. Die Version hat die Form `X.Y.Z`, ist höher als das letzte Release, und der Tag
-   `vX.Y.Z` existiert noch nicht. Verschiebe oder lösche nie einen Tag.
+   `vX.Y.Z` existiert noch nicht. Verschiebe oder lösche nie einen Tag. Steht in der
+   `pom.xml` auf `main` eine andere Version, setz keinen Tag und melde, dass sie erst per PR
+   angehoben werden muss.
 3. `git fetch origin main`, dann den CI-Lauf für den neuesten Commit auf `main` suchen:
    `gh run list --workflow ci.yml --branch main --limit 1 --json databaseId,headSha,status,conclusion`.
    Läuft er noch, warte in diesem Lauf auf sein Ende:
