@@ -5,6 +5,8 @@ import de.florianzeidler.workaholic.domain.LinkIndex;
 import de.florianzeidler.workaholic.domain.Note;
 import de.florianzeidler.workaholic.domain.Backlink;
 import de.florianzeidler.workaholic.domain.RenamePlan;
+import de.florianzeidler.workaholic.domain.WordSuggester;
+import de.florianzeidler.workaholic.storage.WordLists;
 import de.florianzeidler.workaholic.storage.NoteRepository;
 import java.io.UncheckedIOException;
 import java.time.Instant;
@@ -41,6 +43,7 @@ public final class MainWindow extends BorderPane {
     private final TextField title = new TextField();
     private final MarkdownEditor text = new MarkdownEditor();
     private final LinkIndex linkIndex = new LinkIndex();
+    private final WordSuggester wordSuggester = new WordSuggester();
     private final Label backlinksTitle = new Label(Messages.get("backlinks.title", 0));
     private final ListView<Backlink> backlinks = new ListView<>();
     private final Label hint = new Label();
@@ -99,6 +102,10 @@ public final class MainWindow extends BorderPane {
             }
         });
         text.setSuggestionSource(() -> notes);
+        text.setWordSuggester(wordSuggester);
+        WordCompletionPopup.install(title, wordSuggester);
+        // Loaded in the background; until then only the user's own words are suggested.
+        WordLists.german().thenAccept(wordSuggester::setList);
         text.setResolver(t -> LinkResolution.resolve(notes, t));
         VBox.setVgrow(text, Priority.ALWAYS);
 
@@ -121,12 +128,17 @@ public final class MainWindow extends BorderPane {
         setCenter(right);
 
         notes.setAll(repository.load());
-        notes.forEach(linkIndex::update);
+        notes.forEach(this::index);
         if (notes.isEmpty()) {
             lock(true);
         } else {
             noteList.getSelectionModel().selectFirst();
         }
+    }
+
+    private void index(Note n) {
+        linkIndex.update(n);
+        wordSuggester.own().update(n);
     }
 
     private void lock(boolean locked) {
@@ -147,7 +159,7 @@ public final class MainWindow extends BorderPane {
                 prompts.warn(Messages.get("save.failed", e.getMessage()));
                 return;
             }
-            linkIndex.update(n);
+            index(n);
             filling = true;
             notes.add(0, n);
             noteList.getSelectionModel().select(n);
@@ -336,7 +348,7 @@ public final class MainWindow extends BorderPane {
             }
             Note n = current.withContent(newTitle, newContent, now);
             repository.save(n);
-            linkIndex.update(n);
+            index(n);
             filling = true;
             try {
                 int index = notes.indexOf(current);
@@ -366,7 +378,7 @@ public final class MainWindow extends BorderPane {
             try {
                 for (Note g : plan.changed()) {
                     repository.save(g);
-                    linkIndex.update(g);
+                    index(g);
                     notes.set(notes.indexOf(notes.stream()
                             .filter(x -> x.id().equals(g.id())).findFirst().orElseThrow()), g);
                 }

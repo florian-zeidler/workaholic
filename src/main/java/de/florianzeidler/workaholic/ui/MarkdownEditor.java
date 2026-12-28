@@ -6,6 +6,8 @@ import de.florianzeidler.workaholic.domain.Note;
 import de.florianzeidler.workaholic.domain.MarkdownLines;
 import de.florianzeidler.workaholic.domain.MarkdownLines.Style;
 import de.florianzeidler.workaholic.domain.MarkdownLines.LineKind;
+import de.florianzeidler.workaholic.domain.WordCompletion;
+import de.florianzeidler.workaholic.domain.WordSuggester;
 import de.florianzeidler.workaholic.domain.Wikilinks;
 import de.florianzeidler.workaholic.domain.LineDisplay;
 import java.util.ArrayDeque;
@@ -19,10 +21,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import javafx.application.Platform;
-import javafx.geometry.Bounds;
-import javafx.scene.control.ListCell;
-import javafx.scene.control.ListView;
-import javafx.stage.Popup;
+import javafx.geometry.Point2D;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
@@ -64,12 +63,12 @@ public final class MarkdownEditor extends StyleClassedTextArea {
     private Function<String, LinkResolution> resolver = t -> new LinkResolution(null, 1);
 
     private Supplier<? extends Collection<Note>> suggestionSource = List::of;
-    private final ListView<LinkSuggestions.Suggestion> suggestionList = new ListView<>();
-    private final Popup suggestionPopup = new Popup();
+    private SuggestionPopup<LinkSuggestions.Suggestion> suggestionPopup;
+    private WordCompletionPopup wordPopup;
+    private boolean breakUndo;
     private boolean suggestScheduled;
     private boolean suggestTyped;
     private int dismissedStart = -1;
-    private boolean swallowKey;
 
     private final Deque<Snapshot> undoStack = new ArrayDeque<>();
     private final Deque<Snapshot> redoStack = new ArrayDeque<>();
@@ -87,18 +86,14 @@ public final class MarkdownEditor extends StyleClassedTextArea {
             if (suggestionPopup.isShowing() && !internal) {
                 scheduleSuggest(false);
             }
+            if (wordPopup != null && !internal) {
+                wordPopup.schedule();
+            }
         });
-        disabledProperty().addListener((o, a, b) -> hideSuggestions());
         initSuggestionPopup();
         anchorProperty().addListener((o, a, b) -> scheduleSync());
         addEventFilter(MouseEvent.MOUSE_PRESSED, this::onMouse);
         addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
-        addEventFilter(KeyEvent.KEY_TYPED, e -> {
-            if (swallowKey) {
-                e.consume();
-            }
-        });
-        addEventFilter(KeyEvent.KEY_RELEASED, e -> swallowKey = false);
         setMarkdown("");
     }
 
@@ -114,6 +109,9 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         undoStack.clear();
         redoStack.clear();
         hideSuggestions();
+        if (wordPopup != null) {
+            wordPopup.hide();
+        }
         dismissedStart = -1;
         load(text);
     }
@@ -208,6 +206,9 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         rawTo = newTo;
         scheduleSync();
         scheduleSuggest(true);
+        if (wordPopup != null) {
+            wordPopup.schedule();
+        }
     }
 
     private static int countNewlines(String s) {
@@ -224,13 +225,14 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         long now = System.currentTimeMillis();
         boolean newLine = ch.getInserted().indexOf('\n') >= 0 || ch.getRemoved().indexOf('\n') >= 0;
         redoStack.clear();
-        if (undoStack.isEmpty() || newLine || now - lastSnapshot > MERGE_WINDOW_MS) {
+        if (undoStack.isEmpty() || newLine || breakUndo || now - lastSnapshot > MERGE_WINDOW_MS) {
             int column = pos - position(line, 0).toOffset();
             undoStack.push(new Snapshot(getMarkdown(), line, column));
             while (undoStack.size() > MAX_SNAPSHOTS) {
                 undoStack.removeLast();
             }
         }
+        breakUndo = false;
         lastSnapshot = now;
     }
 
@@ -490,9 +492,6 @@ public final class MarkdownEditor extends StyleClassedTextArea {
     // ---------------------------------------------------------------- Keys
 
     private void onKey(KeyEvent e) {
-        if (suggestionPopup.isShowing() && onSuggestionKey(e)) {
-            return;
-        }
         if (new KeyCodeCombination(KeyCode.Z, KeyCombination.SHORTCUT_DOWN).match(e)) {
             restore(undoStack, redoStack);
             e.consume();
@@ -533,41 +532,11 @@ public final class MarkdownEditor extends StyleClassedTextArea {
     // ---------------------------------------------------------------- Link suggestions
 
     private void initSuggestionPopup() {
-        suggestionList.setId("linkSuggestions");
-        suggestionList.setFocusTraversable(false);
-        suggestionList.setCellFactory(v -> new ListCell<>() {
-            @Override
-            protected void updateItem(LinkSuggestions.Suggestion s, boolean empty) {
-                super.updateItem(s, empty);
-                setText(empty || s == null ? null
-                        : s.create() ? Messages.get("link.suggest.new", s.title()) : s.title());
-            }
-        });
-        suggestionList.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
-            if (e.getButton() == MouseButton.PRIMARY) {
-                e.consume();
-                acceptSuggestion();
-                requestFocus();
-            }
-        });
-        suggestionPopup.getContent().add(suggestionList);
-        suggestionPopup.setAutoHide(false);
-        // Escape is handled here (see onSuggestionKey), also if the popup has the key focus.
-        suggestionPopup.setHideOnEscape(false);
-        suggestionList.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
-            if (suggestionPopup.isShowing()) {
-                onSuggestionKey(e);
-            }
-        });
-        focusedProperty().addListener((o, a, focused) -> {
-            if (!focused) {
-                Platform.runLater(() -> {
-                    if (!isFocused() && !suggestionPopup.isFocused()) {
-                        hideSuggestions();
-                    }
-                });
-            }
-        });
+        suggestionPopup = new SuggestionPopup<>(this, "linkSuggestions",
+                s -> s.create() ? Messages.get("link.suggest.new", s.title()) : s.title(), true,
+                this::acceptSuggestion,
+                () -> currentTyping().ifPresent(t ->
+                        dismissedStart = position(getCurrentParagraph(), t.start()).toOffset()));
     }
 
     private void scheduleSuggest(boolean typed) {
@@ -616,59 +585,17 @@ public final class MarkdownEditor extends StyleClassedTextArea {
             hideSuggestions();
             return;
         }
-        suggestionList.getItems().setAll(entries);
-        suggestionList.getSelectionModel().selectFirst();
-        suggestionList.setPrefHeight(entries.size() * 24 + 4);
-        suggestionList.setPrefWidth(280);
-        getCaretBounds().ifPresent(this::placeSuggestions);
-    }
-
-    private void placeSuggestions(Bounds caret) {
-        if (suggestionPopup.isShowing()) {
-            suggestionPopup.setAnchorX(caret.getMinX());
-            suggestionPopup.setAnchorY(caret.getMaxY());
-        } else {
-            suggestionPopup.show(this, caret.getMinX(), caret.getMaxY());
-        }
+        getCaretBounds().ifPresentOrElse(b -> suggestionPopup.show(entries, b.getMinX(), b.getMaxY()),
+                this::hideSuggestions);
     }
 
     private void hideSuggestions() {
-        if (suggestionPopup.isShowing()) {
-            suggestionPopup.hide();
-        }
+        suggestionPopup.hide();
     }
 
-    /** Handles the keys of the open list; true if the event was used. */
-    private boolean onSuggestionKey(KeyEvent e) {
-        var model = suggestionList.getSelectionModel();
-        int size = suggestionList.getItems().size();
-        switch (e.getCode()) {
-            case DOWN -> model.select(Math.min(size - 1, model.getSelectedIndex() + 1));
-            case UP -> model.select(Math.max(0, model.getSelectedIndex() - 1));
-            case ENTER, TAB -> {
-                swallowKey = true;
-                acceptSuggestion();
-            }
-            case ESCAPE -> currentTyping().ifPresent(t ->
-                    dismissedStart = position(getCurrentParagraph(), t.start()).toOffset());
-            default -> {
-                return false;
-            }
-        }
-        if (e.getCode() == KeyCode.ESCAPE) {
-            hideSuggestions();
-        } else {
-            suggestionList.scrollTo(model.getSelectedIndex());
-        }
-        e.consume();
-        return true;
-    }
-
-    private void acceptSuggestion() {
-        LinkSuggestions.Suggestion s = suggestionList.getSelectionModel().getSelectedItem();
+    private void acceptSuggestion(LinkSuggestions.Suggestion s) {
         var typing = currentTyping();
-        hideSuggestions();
-        if (s == null || typing.isEmpty()) {
+        if (typing.isEmpty()) {
             return;
         }
         int line = getCurrentParagraph();
@@ -677,5 +604,46 @@ public final class MarkdownEditor extends StyleClassedTextArea {
         int from = position(line, 0).toOffset();
         replaceText(from, from + old.length(), result.line());
         moveTo(line, result.caret());
+    }
+
+    // ---------------------------------------------------------------- Word completion
+
+    /** Gives the editor the word completion; read on every keystroke, so the suggester must work in memory. */
+    public void setWordSuggester(WordSuggester suggester) {
+        wordPopup = new WordCompletionPopup(this, suggester, new WordCompletionPopup.Target() {
+            @Override
+            public java.util.Optional<WordCompletion.Typing> typing() {
+                int line = getCurrentParagraph();
+                if (getSelection().getLength() != 0 || line >= source.size()) {
+                    return java.util.Optional.empty();
+                }
+                var typing = WordCompletion.typing(source.get(line), getCaretColumn(), LineKind.NORMAL);
+                if (typing.isPresent() && MarkdownLines.kinds(source)[line] != LineKind.NORMAL) {
+                    return java.util.Optional.empty();
+                }
+                return typing;
+            }
+
+            @Override
+            public int position(WordCompletion.Typing t) {
+                return MarkdownEditor.this.position(getCurrentParagraph(), t.start()).toOffset();
+            }
+
+            @Override
+            public void accept(WordCompletion.Typing t, String word) {
+                int line = getCurrentParagraph();
+                int from = MarkdownEditor.this.position(line, t.start()).toOffset();
+                // One undo step must bring back exactly what was typed.
+                breakUndo = true;
+                replaceText(from, getCaretPosition(), word);
+                moveTo(line, t.start() + word.length());
+                lastSnapshot = 0;
+            }
+
+            @Override
+            public java.util.Optional<Point2D> anchor() {
+                return getCaretBounds().map(b -> new Point2D(b.getMinX(), b.getMaxY()));
+            }
+        });
     }
 }

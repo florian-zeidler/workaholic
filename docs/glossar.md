@@ -20,6 +20,7 @@ nach dem deutschen Begriff sortiert.
 | Datei | file | Markdown-Datei einer Notiz |
 | Dateiname | file name | Name der Datei, aus dem Titel abgeleitet |
 | Datenordner | data folder | Ordner, unter dem die Notizen liegen |
+| eigene Wörter | own words | Wörter aus den Titeln und Texten der Notizen, die mindestens zweimal vorkommen |
 | Einfügemodus | insert mode | Modus, in dem getippte Zeichen in den Text gehen |
 | erledigt | done | Abgehakte Checkbox |
 | erstellt | created | Zeitpunkt des Anlegens einer Notiz |
@@ -48,6 +49,9 @@ nach dem deutschen Begriff sortiert.
 | Umbenennung | rename | Neuer Titel einer Notiz samt Anpassung der Links |
 | Vorschlag | suggestion | Passender Titel in der Liste beim Tippen von `[[` |
 | Wikilink | wikilink | Link der Form `[[Titel]]` oder `[[Titel\|Anzeigetext]]` |
+| Wort | word | Folge von Buchstaben, die ein Bindestrich oder eine Ziffer beendet |
+| Wortergänzung | word completion | Vorschlag, wie das angefangene Wort weitergeht |
+| Wortliste | word list | Mitgelieferte Liste deutscher Wörter, häufigstes zuerst |
 | Zaun | fence | Begrenzung eines Code-Blocks (```` ``` ```` oder `~~~`) |
 | Zeile | line | Eine Textzeile des Markdown-Textes |
 | Zeitstempel | timestamp | Zeitangabe in UTC, auf Sekunden genau |
