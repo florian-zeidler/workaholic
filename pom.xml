@@ -12,7 +12,7 @@
   <properties>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <javafx.version>26.0.2</javafx.version>
+    <javafx.version>27.0.1.1</javafx.version>
     <commonmark.version>0.24.0</commonmark.version>
     <richtextfx.version>0.11.8</richtextfx.version>
     <snakeyaml.version>2.7</snakeyaml.version>
