@@ -18,6 +18,11 @@ jobs:
     #   github.event.pull_request.user.login == 'new-developer' ||
     #   github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR'
 
+    # Läufe von Dependabot sehen die Secrets der Actions nicht, das Review würde
+    # scheitern. Ein übersprungener Job gilt beim Pflicht-Check als bestanden.
+    # Schiebt jemand anderes Commits nach, läuft das Review.
+    if: github.actor != 'dependabot[bot]'
+
     runs-on: ubuntu-latest
     permissions:
       contents: read
