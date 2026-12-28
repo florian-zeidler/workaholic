@@ -176,7 +176,9 @@ class WordCompletionUiIT {
         type(robot, "Das hau");
         key(robot, KeyCode.TAB);
         assertThat(editor.getMarkdown()).isEqualTo("Das Hausaufgabe");
-        robot.press(KeyCode.CONTROL).press(KeyCode.Z).release(KeyCode.Z).release(KeyCode.CONTROL);
+        boolean mac = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("mac");
+        KeyCode modifier = mac ? KeyCode.COMMAND : KeyCode.CONTROL;
+        robot.press(modifier, KeyCode.Z).release(KeyCode.Z, modifier);
         WaitForAsyncUtils.waitForFxEvents();
         assertThat(editor.getMarkdown()).isEqualTo("Das hau");
     }
