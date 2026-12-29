@@ -3,14 +3,16 @@
 Persönliches Informationsmanagement als Desktop-Anwendung für Windows und macOS. Alle Daten
 liegen nur lokal, als Markdown-Dateien, die sich mit jedem Texteditor lesen lassen.
 
-Bisher verwaltet workaholic Notizen. Aufgaben und Projekte sind geplant.
+Bisher verwaltet workaholic Notizen. Geplant sind Aufgaben, Projekte und Bereiche, ein dunkles
+Design, Vim-Tasten und ein Import aus Joplin. Den Stand zeigen die
+[offenen Tickets](https://github.com/florian-zeidler/workaholic/issues).
 
 ## Funktionen
 
 - **Notizen:** anlegen und bearbeiten, gespeichert wird automatisch. Die zuletzt geänderte Notiz
   steht oben, eingeordnet wird sie, sobald du sie verlässt.
 - **Editor mit Live-Vorschau:** Markdown erscheint formatiert, nur die Zeile mit der
-  Schreibmarke zeigt den Rohtext. Checkboxen lassen sich anklicken.
+  Schreibmarke zeigt den Rohtext, in Code-Blöcken der ganze Block. Checkboxen lassen sich anklicken.
 - **Wikilinks:** `[[Titel]]` oder `[[Titel|Anzeigetext]]` verweist auf eine andere Notiz. Beim
   Tippen von `[[` erscheinen passende Titel. Ein Klick auf einen Link ohne Ziel legt die Notiz an.
 - **Wortergänzung:** Ab drei getippten Buchstaben schlägt workaholic im Editor und im Titelfeld
@@ -19,7 +21,8 @@ Bisher verwaltet workaholic Notizen. Aufgaben und Projekte sind geplant.
   schließt. Alles läuft lokal.
 - **Umbenennen:** Ändert sich ein Titel, passt workaholic die Links in anderen Notizen nach
   Rückfrage an.
-- **Rückverweise:** Unter jeder Notiz steht, welche Notizen auf sie verlinken.
+- **Rückverweise:** Unter jeder Notiz steht, welche Notizen auf sie verlinken. Ein Klick öffnet die
+  Notiz.
 
 ## Speichern
 
@@ -33,8 +36,8 @@ bleibt im Editor, und die App wechselt oder schließt erst nach Rückfrage.
 
 ## Installation
 
-Die Pakete liegen unter
-[Releases](https://github.com/florian-zeidler/workaholic/releases).
+Die Pakete liegen beim
+[neuesten Release](https://github.com/florian-zeidler/workaholic/releases/latest).
 
 | System | Datei | Voraussetzung |
 |---|---|---|
@@ -72,6 +75,12 @@ Ein Kommentar mit `@claude` in einem Ticket startet die Umsetzung. Claude arbeit
 einem Branch und öffnet den Pull Request selbst. Kommentare mit `@claude` im Pull Request führen
 die Arbeit auf demselben Branch fort. Das Mergen bleibt beim Menschen.
 
+### Automatische Prüfungen
+
+Jeder Pull Request wird unter Linux, macOS und Windows getestet und von Claude durchgesehen.
+Dependabot schlägt jeden Montag neue Versionen der Abhängigkeiten als Pull Request vor. Seine Pull
+Requests werden getestet, aber nicht von Claude durchgesehen.
+
 ### Weitere Dokumentation
 
 - [CLAUDE.md](CLAUDE.md): Regeln für Code, Tests und Pull Requests
@@ -87,5 +96,10 @@ Die Wortliste für die Wortergänzung stammt aus wordfreq (CC BY-SA 4.0) und dem
 igerman98 (GPL 2 oder 3) und steht unter GPL 3, siehe
 [Quelle und Lizenz](src/main/resources/de/florianzeidler/workaholic/words/words-de-license.txt).
 
-Enthält den Kern von [Vrapper](https://github.com/vrapper/vrapper) (GPL 3 oder neuer), siehe
+Für die geplanten Vim-Tasten liegt der Kern von [Vrapper](https://github.com/vrapper/vrapper)
+(GPL 3 oder neuer) bei, siehe
 [Herkunft und Änderungen](src/main/resources/net/sourceforge/vrapper/vrapper-license.txt).
+
+Für das geplante dunkle Design liegt die Schrift [Inter](https://github.com/rsms/inter) bei
+(SIL Open Font License 1.1), siehe
+[Lizenz](src/main/resources/de/florianzeidler/workaholic/ui/fonts/OFL.txt).
