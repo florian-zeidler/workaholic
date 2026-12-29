@@ -13,14 +13,18 @@ Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) (`MAJOR.MINO
 
 ## Ablauf
 
-1. Die Version in der `pom.xml` per PR anheben und mergen.
-2. In ein Ticket schreiben: `@claude Release 0.1.0`. Ohne Versionsnummer schlägt
+1. Abhängigkeiten aktualisieren: die offenen
+   [PRs von Dependabot](https://github.com/florian-zeidler/workaholic/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Fdependabot)
+   mergen. Dependabot sucht jeden Montag nach neuen Versionen. Ein Update, das warten
+   soll, bleibt offen.
+2. Die Version in der `pom.xml` per PR anheben und mergen.
+3. In ein Ticket schreiben: `@claude Release 0.1.0`. Ohne Versionsnummer schlägt
    Claude eine vor und wartet auf die Bestätigung.
-3. Claude prüft `main` und setzt den Tag `v0.1.0`.
-4. Der Workflow `release.yml` testet, baut auf Windows und macOS, startet beide
+4. Claude prüft `main` und offene Updates und setzt den Tag `v0.1.0`.
+5. Der Workflow `release.yml` testet, baut auf Windows und macOS, startet beide
    Pakete zur Probe und legt das GitHub Release mit automatisch erzeugten
    Release Notes an.
-5. Release prüfen.
+6. Release prüfen.
 
 Von Hand geht es genauso: `git tag v0.1.0 origin/main && git push origin v0.1.0`.
 Das Release nicht über die GitHub-Seite anlegen: Es wäre sofort veröffentlicht, und der
@@ -39,15 +43,18 @@ Veröffentlichung.
    `vX.Y.Z` existiert noch nicht. Verschiebe oder lösche nie einen Tag. Steht in der
    `pom.xml` auf `main` eine andere Version, setz keinen Tag und melde, dass sie erst per PR
    angehoben werden muss.
-3. `git fetch origin main`, dann den CI-Lauf für den neuesten Commit auf `main` suchen:
+3. Offene Updates suchen: `gh pr list --app dependabot --state open --json number,title,url`.
+   Gibt es welche, setz noch keinen Tag, liste sie auf und frag, ob das Release ohne sie
+   erscheinen soll. Hat Florian das im Ticket schon bestätigt, mach weiter.
+4. `git fetch origin main`, dann den CI-Lauf für den neuesten Commit auf `main` suchen:
    `gh run list --workflow ci.yml --branch main --limit 1 --json databaseId,headSha,status,conclusion`.
    Läuft er noch, warte in diesem Lauf auf sein Ende:
    `gh run watch <databaseId> --exit-status --interval 20`. Brich deswegen nicht ab.
    Ist er rot, setz keinen Tag und melde, welcher Test auf welchem System fehlschlug.
-4. Den Tag auf genau den geprüften Commit setzen und pushen:
+5. Den Tag auf genau den geprüften Commit setzen und pushen:
    `git tag vX.Y.Z <headSha>`, `git push origin vX.Y.Z`. Wird der Push abgelehnt, melde das mit dem Befehl, den
    Florian selbst ausführen kann.
-5. Im Ergebnis-Kommentar die Version und den Lauf des Workflows `Release` verlinken.
+6. Im Ergebnis-Kommentar die Version und den Lauf des Workflows `Release` verlinken.
 
 ## Pakete
 
