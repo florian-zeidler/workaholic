@@ -13,11 +13,11 @@
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <javafx.version>27.0.1.1</javafx.version>
-    <commonmark.version>0.24.0</commonmark.version>
+    <commonmark.version>0.33.0</commonmark.version>
     <richtextfx.version>0.11.8</richtextfx.version>
     <snakeyaml.version>2.7</snakeyaml.version>
     <junit.version>6.1.3</junit.version>
-    <assertj.version>3.27.3</assertj.version>
+    <assertj.version>3.27.7</assertj.version>
     <testfx.version>4.0.18</testfx.version>
     <!-- Headless JavaFX platform (since JavaFX 26) for UI tests without a display -->
     <ui.test.args>--enable-native-access=ALL-UNNAMED -Dglass.platform=Headless -Dprism.order=sw -Dprism.text=t2k -Djava.awt.headless=true</ui.test.args>
@@ -70,12 +70,12 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
-        <version>3.5.3</version>
+        <version>3.7.0</version>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
-        <version>3.5.3</version>
+        <version>3.7.0</version>
         <configuration>
           <argLine>${ui.test.args}</argLine>
           <includes>
@@ -102,7 +102,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-shade-plugin</artifactId>
-        <version>3.6.0</version>
+        <version>3.6.2</version>
         <executions>
           <execution>
             <phase>package</phase>
