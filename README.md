@@ -70,7 +70,8 @@ Oberflächentexte und Dokumentation deutsch.
 
 Ein Kommentar mit `@claude` in einem Ticket startet die Umsetzung. Claude arbeitet pro Ticket auf
 einem Branch und öffnet den Pull Request selbst. Kommentare mit `@claude` im Pull Request führen
-die Arbeit auf demselben Branch fort. Das Mergen bleibt beim Menschen.
+die Arbeit auf demselben Branch fort. Claude startet nur, wenn der Inhaber des Repos schreibt.
+Das Mergen bleibt beim Menschen.
 
 ### Weitere Dokumentation
 
